@@ -4773,7 +4773,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         for(const auto &key:*pins){
             auto *page=findPage(key);
             if(!page)continue;
-            auto *entry=new QListWidgetItem(page->icon(),uiText(page->text(0)),savedPages);
+            auto *entry=new QListWidgetItem(page->icon(0),uiText(page->text(0)),savedPages);
             entry->setData(Qt::UserRole,key);
             entry->setToolTip(uiText(page->parent()->text(0))+" / "+entry->text());
         }
