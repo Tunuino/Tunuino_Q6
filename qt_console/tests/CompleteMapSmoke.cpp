@@ -1,3 +1,4 @@
+#include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
@@ -69,6 +70,22 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(ecuSelection->selected().isEmpty() && applyTarget->isEnabled());
     applyTarget->click();app.processEvents();
     CHECK(!applyTarget->isEnabled());
+    auto *quickAccess=window.findChild<QWidget*>("quickSetup");
+    auto *quickMode=window.findChild<QPushButton*>("quickMode");
+    auto *fullMode=window.findChild<QPushButton*>("fullMode");
+    auto *quickSearch=window.findChild<QLineEdit*>("navigationSearch");
+    CHECK(quickAccess && quickMode && fullMode && quickSearch);
+    CHECK(quickMode->isChecked() && !quickAccess->isHidden() && initialTree->isHidden());
+    CHECK(quickAccess->findChild<QPushButton*>("quick_sensor:MAP"));
+    CHECK(!quickAccess->findChild<QPushButton*>("quick_write"));
+    quickSearch->setText("MAP");
+    CHECK(quickAccess->isHidden() && !initialTree->isHidden());
+    quickSearch->clear();
+    CHECK(!quickAccess->isHidden() && initialTree->isHidden());
+    fullMode->click();
+    CHECK(!initialTree->isHidden() && !QSettings().value("interface/quickSetup").toBool());
+    quickMode->click();
+    CHECK(quickMode->isChecked() && QSettings().value("interface/quickSetup").toBool());
     CHECK(ecuSelection->proteus()&&targetSession->targetAllowed());
     if(!qEnvironmentVariable("TUNUINO_SERIAL_TEST_PORT").isEmpty()){
         auto *session=window.findChild<tunuino::SerialSession*>();CHECK(session);CHECK(session->open(qEnvironmentVariable("TUNUINO_SERIAL_TEST_PORT")));CHECK(session->exchange("TUNUINO?"));
@@ -113,6 +130,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     openSensor("io.uaefi.pinout");CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Proteus Pinout");
     boardChoice->setCurrentIndex(boardChoice->findData("UAefi"));ecuSelection->findChild<QPushButton*>("projectEcuApply")->click();app.processEvents();
     CHECK(ecuSelection->selected()=="UAefi"&&!targetSession->targetAllowed());
+    CHECK(quickAccess->isHidden() && !initialTree->isHidden());
     CHECK(!targetSession->open("locked-ecu")&&!targetSession->exchange("TUNUINO:W"));
     CHECK(ioRoot->child(0)->isDisabled()&&!ioRoot->child(1)->isDisabled()&&!sensorTree->topLevelItem(1)->isDisabled());
     auto *uaefiWindow=window.findChild<QMdiArea*>()->activeSubWindow();
@@ -494,10 +512,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *chooseEn=window.findChild<QAction*>("language_en");
     CHECK(choosePt && chooseDe && chooseEn && chooseEn->isChecked());
     choosePt->trigger();
+    CHECK(fullMode->text()=="Completa");
     CHECK(window.menuBar()->actions().first()->text()=="Ficheiro");
     CHECK(QSettings().value("interface/language").toString()=="pt");
     CHECK(usbReport->toPlainText().startsWith("Sem dados."));
     chooseDe->trigger();
+    CHECK(quickMode->text()=="Schnell");
     CHECK(window.menuBar()->actions().first()->text()=="Datei");
     CHECK(QSettings().value("interface/language").toString()=="de");
     CHECK(usbReport->toPlainText().startsWith("Keine Daten."));
