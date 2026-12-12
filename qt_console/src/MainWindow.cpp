@@ -98,6 +98,8 @@
 #include <QDir>
 #include <QCoreApplication>
 #include <QPlainTextEdit>
+#include <QDialog>
+#include <QScrollBar>
 #include <QStringList>
 #include <QMap>
 #include <cmath>
@@ -3249,9 +3251,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     };
     auto connectionClock = QSharedPointer<QElapsedTimer>::create();
     connectionClock->start();
-    auto *connectionBadge = new QLabel(tr("OFFLINE"), this);
+    auto *connectionBadge = new QPushButton(tr("OFFLINE"), this);
+    connectionBadge->setFlat(true);
+    connectionBadge->setAutoDefault(false);
     connectionBadge->setObjectName(QStringLiteral("EcuConnectionBadge"));
     statusBar()->addPermanentWidget(connectionBadge);
+    // Read-only view of the same samples and calibration results as Engine Status.
+    auto *diagnostics = new QDialog(this);
+    diagnostics->setObjectName("ProteusDiagnostics");
+    diagnostics->setWindowTitle(tr("Proteus | Connection and sensors"));
+    diagnostics->resize(520,540);
+    auto *diagLayout = new QVBoxLayout(diagnostics);
+    auto *diagTitle = new QLabel(diagnostics);
+    diagTitle->setWordWrap(true);
+    diagLayout->addWidget(diagTitle);
+    auto *diagReport = new QPlainTextEdit(diagnostics);
+    diagReport->setReadOnly(true);
+    diagReport->setObjectName("ProteusReport");
+    diagLayout->addWidget(diagReport);
+    auto *diagButtons = new QHBoxLayout;
+    auto *copyReport = new QPushButton(tr("Copy report"),diagnostics);
+    auto *closeReport = new QPushButton(tr("Close"),diagnostics);
+    diagButtons->addWidget(copyReport);
+    diagButtons->addStretch();
+    diagButtons->addWidget(closeReport);
+    diagLayout->addLayout(diagButtons);
+    connect(closeReport,&QPushButton::clicked,diagnostics,&QDialog::hide);
+    connect(copyReport,&QPushButton::clicked,diagnostics,[=]{
+        QApplication::clipboard()->setText(diagTitle->text()+"\n"+diagReport->toPlainText());
+    });
+    auto sampleAge = QSharedPointer<QElapsedTimer>::create();
+    auto *diagTimer = new QTimer(diagnostics);
+    diagTimer->setInterval(500);
+    const auto refreshDiagTitle = [=]{
+        const QString age = sampleAge->isValid()
+            ? tr(" | Last sample %1 s ago").arg(sampleAge->elapsed()/1000)
+            : QString();
+        diagTitle->setText(connectionStatus_->text()+age);
+        connectionBadge->setToolTip(connectionStatus_->text()+"\n"+connectionStatus_->toolTip()
+            +tr("\nClick for connection and sensor details"));
+    };
+    connect(diagTimer,&QTimer::timeout,diagnostics,refreshDiagTitle);
+    diagTimer->start();
+    const auto showDiagnostics = [=]{
+        refreshDiagTitle();
+        diagnostics->show();
+        diagnostics->raise();
+        diagnostics->activateWindow();
+    };
+    connectionBadge->setCursor(Qt::PointingHandCursor);
+    connect(connectionBadge,&QPushButton::clicked,this,showDiagnostics);
     const auto setConnectionIndicator = [=](bool online) {
         *ecuOnline = online;
         connectionBadge->setText(online ? tr("ONLINE") : tr("OFFLINE"));
@@ -3259,6 +3308,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             ? QStringLiteral("color: #76d58a; font-weight: bold; padding: 4px 12px;")
             : QStringLiteral("color: #aaaaaa; font-weight: bold; padding: 4px 12px;"));
         if (!online) {
+            sampleAge->invalidate();
+            diagReport->setPlainText(tr("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
             dbwSignals->available=false;dbwSignals->invalidate();
             for(auto *panel:*sensorPanels)panel->setAvailable(false);for(auto *panel:*inputPanels)panel->setAvailable(false);
             for(auto *panel:*parameterPanels)panel->setAvailable(false);triggerWizard->setAvailable(false);
@@ -3537,6 +3588,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     graphLogAction->setShortcut(QKeySequence(QStringLiteral("F6")));
     connect(graphLogAction, &QAction::triggered, this, [openSettingsPage]() { openSettingsPage(4); });
     tools->populate(toolsMenu,graphLogAction,tuneDisplayAction);
+    toolsMenu->addAction(tr("Connection and sensors..."),this,showDiagnostics);
     menuBar()->addMenu(windowMenu);
     tools->snapshot=[=]{
         tunuino::ToolSnapshot result;
@@ -4300,7 +4352,39 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             if (!transfer->page) updateWriteAvailability();
             const quint8 flags = quint8(data[1 + 39]);
             const quint32 uptimeSeconds = u32(1 + 32);
-            statusBar()->showMessage(tr("ECU live: uptime %1 s | ADC %2 | trigger %3 | valid channels 0x%4 | trigger errors %5")
+            sampleAge->start();
+            QStringList channelNames{tr("RPM"),tr("TPS"),tr("MAP"),tr("Lambda"),tr("CLT"),tr("IAT"),tr("Battery")};
+            QStringList report{connectionStatus_->toolTip(),
+                tr("ECU uptime: %1 s").arg(uptimeSeconds),
+                powered ? tr("External power confirmed") : tr("External power not confirmed"),
+                (flags & 1) ? tr("ADC available") : tr("ADC unavailable"),
+                tr("Trigger: %1 | Errors: %2").arg((flags & 8) ? tr("synchronised") : tr("not synchronised")).arg(triggerErrors),
+                QString(),tr("SENSOR READINGS")};
+            for (int n=0; n<channelNames.size() && n<liveReadings->size(); ++n) {
+                QString reading=liveReadings->at(n)->text();
+                if (n==0 && stoppedEngine) reading+=tr(" (no sync, ECU reports zero)");
+                report << channelNames.at(n)+": "+reading;
+            }
+            report << QString() << tr("ECU DATA | Generation %1").arg(*ecuGeneration);
+            const auto baseStatus=[=](const QByteArray &id,quint32 gen,bool present){
+                return present && gen && gen==*ecuGeneration && id==*ecuIdentity
+                    ? tr("Read from ECU") : tr("No current data");
+            };
+            const QStringList pages{tr("Fuel"),tr("Ignition"),tr("AFR target")};
+            for(int n=0;n<pages.size();++n){
+                const auto &base=(*mapBases)[n];
+                report << pages.at(n)+": "+baseStatus(base.identity,base.generation,!base.bytes.isEmpty());
+            }
+            report << tr("Sensor calibration: %1").arg(baseStatus(sensorBase->identity,sensorBase->generation,!sensorBase->header.isEmpty()));
+            if (*projectLoaded) report << tr("Open project values may differ from ECU data.");
+            const QString summary=report.join('\n');
+            if (diagReport->toPlainText()!=summary) {
+                const int scroll = diagReport->verticalScrollBar()->value();
+                diagReport->setPlainText(summary);
+                diagReport->verticalScrollBar()->setValue(scroll);
+            }
+            refreshDiagTitle();
+            statusBar()->showMessage(tr("ECU live: uptime %1 s | ADC %2 | trigger %3 | RPM/MAP/Lambda/CLT mask 0x%4 | trigger errors %5")
                 .arg(uptimeSeconds)
                 .arg((flags & 1) ? tr("OK") : tr("unavailable"))
                 .arg((flags & 8) ? tr("synchronised") : tr("not synchronised"))
