@@ -426,6 +426,20 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"ECU Tuning",{QString::fromUtf8(u8"Ajuste ECU"),QString::fromUtf8(u8"ECU-Tuning")}},
+        {"Start",{QString::fromUtf8(u8"In\u00edcio"),QString::fromUtf8(u8"Start")}},
+        {"Configuration",{QString::fromUtf8(u8"Configura\u00e7\u00e3o"),QString::fromUtf8(u8"Konfiguration")}},
+        {"Limits",{QString::fromUtf8(u8"Limites"),QString::fromUtf8(u8"Grenzwerte")}},
+        {"Idle control",{QString::fromUtf8(u8"Controlo do ralenti"),QString::fromUtf8(u8"Leerlaufregelung")}},
+        {"Boost control",{QString::fromUtf8(u8"Controlo do turbo"),QString::fromUtf8(u8"Ladedruckregelung")}},
+        {"Motorsport",{QString::fromUtf8(u8"Competi\u00e7\u00e3o"),QString::fromUtf8(u8"Motorsport")}},
+        {"Speed / Gear",{QString::fromUtf8(u8"Velocidade / Mudan\u00e7a"),QString::fromUtf8(u8"Geschwindigkeit / Gang")}},
+        {"CAN Bus",{QString::fromUtf8(u8"Rede CAN"),QString::fromUtf8(u8"CAN-Bus")}},
+        {"Advanced",{QString::fromUtf8(u8"Avan\u00e7ado"),QString::fromUtf8(u8"Erweitert")}},
+        {"Inputs",{QString::fromUtf8(u8"Entradas"),QString::fromUtf8(u8"Eing\u00e4nge")}},
+        {"Tuning",{QString::fromUtf8(u8"Afina\u00e7\u00e3o"),QString::fromUtf8(u8"Abstimmung")}},
+        {"Unavailable in this version",{QString::fromUtf8(u8"Indispon\u00edvel nesta vers\u00e3o"),QString::fromUtf8(u8"In dieser Version nicht verf\u00fcgbar")}},
+        {"Select ECU",{QString::fromUtf8(u8"Selecionar ECU"),QString::fromUtf8(u8"ECU ausw\u00e4hlen")}},
         {"Shortcuts",{QString::fromUtf8(u8"Atalhos"),QString::fromUtf8(u8"Favoriten")}},
         {"Real time",{QString::fromUtf8(u8"Tempo real"),QString::fromUtf8(u8"Live-Daten")}},
         {"Logger",{QString::fromUtf8(u8"Registo"),QString::fromUtf8(u8"Log")}},
@@ -608,7 +622,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *workspace = new QMdiArea(this);
     workspace->setObjectName(QStringLiteral("TunuinoWorkspace"));
     workspace->setViewMode(QMdiArea::SubWindowView);
-    workspace->setBackground(QBrush(QColor(43, 46, 51)));
+    workspace->setBackground(QBrush(QColor(0, 0, 0)));
     setCentralWidget(workspace);
     auto *boundsGuard = new WorkspaceBoundsGuard(workspace);
     auto toolBusy=QSharedPointer<bool>::create(false);
@@ -666,7 +680,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *navigationPanel = new QWidget(navigationDock);
     auto *navigationLayout = new QVBoxLayout(navigationPanel);
     navigationLayout->setContentsMargins(4, 4, 4, 4);
-    navigationLayout->setSpacing(4);
+    navigationLayout->setSpacing(2);
+    navigationPanel->setStyleSheet("QWidget{background:#080808;} QLineEdit{background:#202020;border:1px solid #424242;padding:3px;}");
     auto *navigationSearch = new QLineEdit(navigationPanel);
     navigationSearch->setPlaceholderText(tr("Search settings..."));
     navigationSearch->setClearButtonEnabled(true);
@@ -688,6 +703,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     pickerChoice->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     pickerChoice->setStyleSheet("QComboBox { padding: 2px 6px; min-height: 20px; }");
     pickerApply->setStyleSheet("QPushButton { padding: 3px 9px; min-height: 18px; }");
+    auto *headerBrand=new QLabel(ecuSelection);
+    headerBrand->setPixmap(QPixmap(":/branding/tunuino.png").scaled(94,26,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    pickerLayout->addWidget(headerBrand);
     pickerTitle->setBuddy(pickerChoice);
     pickerChoice->setItemText(0,QString::fromUtf8(u8"\u2014"));
     menuBar()->setCornerWidget(ecuSelection,Qt::TopRightCorner);
@@ -723,13 +741,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
     auto *navigationTree = new QTreeWidget(navigationPanel);
     navigationTree->setItemDelegate(new ConsoleTreeLabels(navigationTree,consoleWords));
-    navigationTree->setObjectName("MainNavigation");navigationTree->setStyleSheet("QTreeWidget{font-family:'Segoe UI';font-size:10pt;}QTreeWidget::item{padding:1px 0;min-height:21px;}QTreeWidget::item:selected{background:#168bd2;color:white;}");navigationTree->setIconSize(QSize(18,18));
+    navigationTree->setObjectName("MainNavigation");navigationTree->setStyleSheet("QTreeWidget{font-family:'Segoe UI';font-size:10pt;}QTreeWidget::item{padding:1px 0;min-height:21px;}QTreeWidget::item:selected{background:#a7161a;color:white;}");navigationTree->setIconSize(QSize(18,18));
     navigationTree->setHeaderHidden(true);
     navigationTree->setIndentation(16);
     navigationTree->setMinimumWidth(200);
     navigationTree->setUniformRowHeights(true);
     navigationLayout->addWidget(navigationTree, 1);
-    navigationDock->setMinimumWidth(210);
+    navigationDock->setMinimumWidth(242);
+    navigationDock->setStyleSheet("QDockWidget::title{background:#050505;color:#e8e8e8;padding:2px;border:0;}");
     navigationDock->setWidget(navigationPanel);
     addDockWidget(Qt::LeftDockWidgetArea, navigationDock);
     const auto addCategory = [=](const QString &name, const QList<QPair<QString,int>> &children) {
@@ -4224,7 +4243,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     mainToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mainToolbar->setIconSize(QSize(24,24));
     mainToolbar->setMovable(false);
-    mainToolbar->setStyleSheet("QToolBar{background:#666764;border:0;spacing:2px;padding:2px;}QToolButton{background:transparent;border:1px solid transparent;padding:2px;}QToolButton:hover{background:#0078d7;border-color:#91c7e8;}QToolButton:pressed{background:#005a9e;}QToolBar::separator{background:#b0b3a8;width:1px;margin:2px 4px;}");
+    mainToolbar->setStyleSheet("QToolBar{background:#050505;border:0;spacing:2px;padding:2px;}QToolButton{background:transparent;border:1px solid transparent;padding:2px;}QToolButton:hover{background:#9e1318;border-color:#d84545;}QToolButton:pressed{background:#780d10;}QToolBar::separator{background:#b0b3a8;width:1px;margin:2px 4px;}");
     const auto shortcut=[=](QAction *action,tunuino::ShortcutGlyph glyph){
         if(!action)return;
         action->setIcon(tunuino::shortcutIcon(glyph));
@@ -4649,12 +4668,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     fullMode->setObjectName("fullMode");
     auto *pinMode=new QPushButton(modeStrip);
     pinMode->setObjectName("pinMode");
-    for(auto *button:{quickMode,fullMode,pinMode}){
+    auto *tuneMode=new QPushButton(modeStrip);
+    tuneMode->setObjectName("tuneMode");
+    for(auto *button:{tuneMode,pinMode,quickMode,fullMode}){
+        button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
         button->setCheckable(true);
         button->setAutoExclusive(true);
-        button->setStyleSheet("QPushButton{padding:5px 2px;background:#34383e;border:0;border-bottom:2px solid #494e55;}"
-                              "QPushButton:checked{background:#263f53;border-bottom:2px solid #49b3ff;color:white;}");
-        modeLayout->addWidget(button,1);
+        button->setStyleSheet("QPushButton{font-size:8pt;padding:4px 2px;background:#171717;border:1px solid #333;border-radius:3px;}"
+                              "QPushButton:checked{background:#241212;border:1px solid #ce2929;color:white;}");
+        modeLayout->addWidget(button);
     }
     navigationLayout->insertWidget(0,modeStrip);
     auto *quickScroll=new QScrollArea(navigationPanel);
@@ -4679,7 +4701,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         button->setProperty("quickLabel",name);
         button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
         button->setStyleSheet("QPushButton{text-align:left;padding:5px 7px;background:#33383e;border:1px solid #454c54;}"
-                              "QPushButton:hover,QPushButton:focus{border-color:#49b3ff;background:#293f51;}");
+                              "QPushButton:hover,QPushButton:focus{border-color:#e43131;background:#411616;}");
         quickLayout->addWidget(button);
         connect(button,&QPushButton::clicked,this,[=]{
             if(!ecuSelection->proteus())return;
@@ -4746,7 +4768,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *livePage=new QPushButton(liveStrip);
     auto *logPage=new QPushButton(liveStrip);
     for(auto *b:{livePage,logPage}){
-        b->setStyleSheet("QPushButton{padding:5px 2px;background:#35404a;border:1px solid #53687a;}QPushButton:hover{background:#405971;}");
+        b->setStyleSheet("QPushButton{padding:5px 2px;background:#191919;border:1px solid #9a2020;}QPushButton:hover{background:#571417;}");
         liveActions->addWidget(b,1);
     }
     navigationLayout->addWidget(liveStrip);
@@ -4819,21 +4841,171 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     openPin->setShortcutContext(Qt::WidgetShortcut);
     savedPages->addAction(openPin);
     connect(openPin,&QAction::triggered,this,[=]{usePin(savedPages->currentItem());});
+    // A compact functional index. Every editor link resolves through the original page registry.
+    auto *tuneTree=new QTreeWidget(navigationPanel);
+    tuneTree->setObjectName("TuningIndex");
+    tuneTree->setHeaderHidden(true);
+    tuneTree->setIndentation(15);
+    tuneTree->setUniformRowHeights(true);
+    tuneTree->setExpandsOnDoubleClick(false);
+    tuneTree->setContextMenuPolicy(Qt::CustomContextMenu);
+    tuneTree->setItemDelegate(new ConsoleTreeLabels(tuneTree,consoleWords));
+    tuneTree->setStyleSheet("QTreeWidget{background:#191919;color:white;font:9pt 'Segoe UI';border:1px solid #aa2121;border-radius:4px;padding:3px;}"
+        "QTreeWidget::item{padding:0 2px;min-height:18px;} QTreeWidget::item:hover{background:#402020;}"
+        "QTreeWidget::item:selected{background:#920d12;color:white;} QTreeWidget::item:disabled{color:#969696;}");
+    navigationLayout->addWidget(tuneTree,1);
+    const auto section=[=](const QString &name){
+        auto *root=new QTreeWidgetItem(tuneTree,QStringList{name});
+        auto font=root->font(0);font.setBold(true);root->setFont(0,font);
+        return root;
+    };
+    const auto addPageLink=[=](QTreeWidgetItem *root,QTreeWidgetItem *source){
+        const auto key=pageKey(source);
+        if(key.isEmpty())return;
+        auto *entry=new QTreeWidgetItem(root,QStringList{source->text(0)});
+        entry->setData(0,Qt::UserRole,key);
+    };
+    const auto addGroup=[=](QTreeWidgetItem *root,QTreeWidgetItem *source){
+        for(QTreeWidgetItemIterator it(navigationTree);*it;++it){
+            auto *ancestor=(*it)->parent();
+            while(ancestor && ancestor!=source)ancestor=ancestor->parent();
+            if(ancestor==source)addPageLink(root,*it);
+        }
+    };
+    auto *tuneStart=section("Start");
+    auto *setupRoot=section("Configuration");
+    addPageLink(setupRoot,findPage("io.configuration"));
+    addGroup(setupRoot,engineCategory);
+    auto *limitsRoot=section("Limits");
+    addGroup(limitsRoot,protection);
+    for(const auto &key:{"ignition.limit","fuel.guard","fuel.cut"})addPageLink(limitsRoot,findPage(key));
+    addGroup(section("Fuel"),fuelingCategory);
+    addGroup(section("Ignition"),ignitionCategory);
+    section("Idle control");
+    section("Boost control");
+    section("Motorsport");
+    auto *speedRoot=section("Speed / Gear");
+    for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
+    section("CAN Bus");
+    auto *advancedRoot=section("Advanced");
+    for(auto *source:{vvtCategory,etbCategory}){
+        auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
+        addGroup(sub,source);
+    }
+    addGroup(section("Inputs"),sensorsCategory);
+    addGroup(section("Outputs"),outputs);
+    addGroup(section("Diagnostics"),diagnosticsCategory);
+    auto *tuningRoot=section("Tuning");
+    addPageLink(tuningRoot,findPage("page/12"));
+    addGroup(tuningRoot,logCategory);
+    const auto tuneAvailability=[=]{
+        for(int i=1;i<tuneTree->topLevelItemCount();++i){
+            auto *root=tuneTree->topLevelItem(i);
+            root->setDisabled(!ecuSelection->proteus() || !root->childCount());
+            root->setToolTip(0,!root->childCount()?uiText("Unavailable in this version"):
+                ecuSelection->proteus()?QString():uiText("Select ECU"));
+        }
+    };
+    const auto launchTunePage=[=](QTreeWidgetItem *entry,int){
+        if(!entry || entry->isDisabled())return;
+        if(entry==tuneStart){
+            if(ecuSelection->proteus())quickMode->click();
+            else {pickerChoice->setFocus();pickerChoice->showPopup();}
+            return;
+        }
+        if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
+        auto *source=findPage(entry->data(0,Qt::UserRole).toString());
+        if(source && !source->isDisabled() && ecuSelection->proteus())openNavigationPage(source,0);
+    };
+    connect(tuneTree,&QTreeWidget::itemClicked,this,launchTunePage);
+    connect(tuneTree,&QTreeWidget::customContextMenuRequested,this,[=](const QPoint &pos){
+        if(auto *entry=tuneTree->itemAt(pos))pinMenu(tuneTree->viewport(),pos,entry->data(0,Qt::UserRole).toString());
+    });
+    auto *tunePin=new QAction(tuneTree);
+    tunePin->setShortcut(QKeySequence("Ctrl+D"));
+    tunePin->setShortcutContext(Qt::WidgetShortcut);
+    tuneTree->addAction(tunePin);
+    connect(tunePin,&QAction::triggered,this,[=]{
+        if(auto *entry=tuneTree->currentItem())togglePin(entry->data(0,Qt::UserRole).toString());
+    });
+    auto *tuneEnter=new QAction(tuneTree);
+    tuneEnter->setShortcut(QKeySequence(Qt::Key_Return));
+    tuneEnter->setShortcutContext(Qt::WidgetShortcut);
+    tuneTree->addAction(tuneEnter);
+    connect(tuneEnter,&QAction::triggered,this,[=]{launchTunePage(tuneTree->currentItem(),0);});
+
+    // Keep live data visible while editing a page. Use only validated Console readings.
+    auto *stripDock=new QDockWidget("Live",this);
+    stripDock->setObjectName("LiveSummaryDock");
+    auto *stripTitle=new QWidget(stripDock);
+    stripTitle->setFixedHeight(1);
+    stripDock->setTitleBarWidget(stripTitle);
+    stripDock->setFeatures(QDockWidget::DockWidgetClosable);
+    auto *stripBody=new QWidget(stripDock);
+    stripBody->setObjectName("LiveSummary");
+    stripBody->setStyleSheet("#LiveSummary{background:#141414;border:1px solid #a72525;border-radius:4px;} QLabel{background:transparent;}");
+    auto *stripLayout=new QHBoxLayout(stripBody);
+    stripLayout->setContentsMargins(6,3,6,3);
+    stripLayout->setSpacing(4);
+    QList<QLabel*> summaryValues;
+    for(const auto &name:QStringList{"RPM","TPS","MAP","Lambda","CLT","IAT","Battery"}){
+        auto *column=new QVBoxLayout;
+        column->setSpacing(0);
+        auto *caption=new QLabel(name,stripBody);
+        caption->setStyleSheet("color:#e0e0e0;font-size:8pt;");
+        auto *value=new QLabel("-",stripBody);
+        value->setObjectName("summary_"+name);
+        value->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        value->setStyleSheet("color:white;font:600 11pt 'Segoe UI';");
+        column->addWidget(caption);column->addWidget(value);
+        stripLayout->addLayout(column,1);
+        summaryValues.append(value);
+    }
+    stripDock->setWidget(stripBody);
+    addDockWidget(Qt::BottomDockWidgetArea,stripDock);
+    windowMenu->addAction(stripDock->toggleViewAction());
+    stripDock->toggleViewAction()->setEnabled(true);
+    setCorner(Qt::BottomLeftCorner,Qt::BottomDockWidgetArea);
+    const auto refreshSummary=[=]{
+        const bool current=ecuSelection->proteus() && *ecuOnline && sampleAge->isValid() && sampleAge->elapsed()<3000;
+        for(int i=0;i<summaryValues.size();++i){
+            const auto v=current?liveReadings->at(i)->text():QString();
+            const bool valid=!v.isEmpty() && v!="Unavailable" && v!="No telemetry";
+            summaryValues[i]->setText(valid?v:QString::fromUtf8(u8"\u2014"));
+            summaryValues[i]->setToolTip(valid?v:uiText("Unavailable"));
+        }
+    };
+    connect(diagTimer,&QTimer::timeout,this,refreshSummary);
+    auto tuningPreferred=QSharedPointer<bool>::create(QSettings().value("interface/tuningIndex",true).toBool());
     auto useShortcuts=QSharedPointer<bool>::create(QSettings().value("interface/showShortcuts",false).toBool());
     auto preferQuick=QSharedPointer<bool>::create(QSettings().value("interface/quickSetup",true).toBool());
     const auto updateNavMode=[=]{
         const bool proteus=ecuSelection->proteus();
-        const bool pinned=proteus && *useShortcuts && navigationSearch->text().trimmed().isEmpty();
-        const bool quick=!pinned && proteus && *preferQuick && navigationSearch->text().trimmed().isEmpty();
-        modeStrip->setVisible(proteus);
-        (pinned?pinMode:quick?quickMode:fullMode)->setChecked(true);
+        const bool tuning=(*tuningPreferred || ecuSelection->selected().isEmpty()) && ecuSelection->selected()!="UAefi" && navigationSearch->text().trimmed().isEmpty();
+        const bool pinned=!tuning && proteus && *useShortcuts && navigationSearch->text().trimmed().isEmpty();
+        const bool quick=!tuning && !pinned && proteus && *preferQuick && navigationSearch->text().trimmed().isEmpty();
+        tuneTree->setVisible(tuning);
+        modeStrip->setVisible(proteus || ecuSelection->selected().isEmpty());
+        pinMode->setEnabled(proteus);quickMode->setEnabled(proteus);fullMode->setEnabled(proteus);
+        tuneAvailability();
+        (tuning?tuneMode:pinned?pinMode:quick?quickMode:fullMode)->setChecked(true);
         shortcutPanel->setVisible(pinned);
         liveStrip->setVisible(proteus);
-        navigationTree->setVisible(!quick && !pinned);
+        navigationTree->setVisible(!tuning && !quick && !pinned);
         quickScroll->setVisible(quick);
         refreshQuickValues();
     };
+    const auto setTuning=[=](bool enabled){
+        *tuningPreferred=enabled;
+        QSettings().setValue("interface/tuningIndex",enabled);
+    };
+    connect(tuneMode,&QPushButton::clicked,this,[=]{
+        setTuning(true);
+        navigationSearch->clear();
+        updateNavMode();
+    });
     const auto chooseMode=[=](bool quick){
+        setTuning(false);
         *useShortcuts=false;
         QSettings().setValue("interface/showShortcuts",false);
         *preferQuick=quick;
@@ -4842,6 +5014,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         updateNavMode();
     };
     connect(pinMode,&QPushButton::clicked,this,[=]{
+        setTuning(false);
         *useShortcuts=true;
         QSettings().setValue("interface/showShortcuts",true);
         navigationSearch->clear();
@@ -4853,6 +5026,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(navigationSearch,&QLineEdit::textChanged,this,updateNavMode);
     connect(diagTimer,&QTimer::timeout,this,refreshQuickValues);
     const auto translateQuick=[=]{
+        tuneMode->setText(uiText("ECU Tuning"));
+        tuneTree->viewport()->update();
+        tuneTree->doItemsLayout();
+        tuneAvailability();
+        refreshSummary();
         pinMode->setText(uiText("Shortcuts"));
         shortcutHint->setText(uiText("Right-click a page in Full or press Ctrl+D to add a shortcut."));
         livePage->setText(uiText("Real time"));
