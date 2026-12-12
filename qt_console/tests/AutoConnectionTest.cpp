@@ -35,6 +35,19 @@ int main(int argc,char **argv) {
     QByteArray identity(32,0); identity.replace(1,7,"TUNUINO");
     identity[8]=1;identity[9]=1;identity[10]=1;identity[12]=7;identity[20]=42;
     CHECK(tunuino::EcuPowerState::supportedIdentity(identity));
+    CHECK(!tunuino::EcuPowerState::supportedIdentity(identity.left(31)));
+    CHECK(!tunuino::EcuPowerState::supportedIdentity(identity + 'x'));
+    for (int index=0; index<=12; ++index) {
+        auto changed=identity;
+        changed[index]=char(changed.at(index)^1);
+        CHECK(tunuino::EcuPowerState::identityError(changed)!=nullptr);
+        CHECK(!tunuino::EcuPowerState::supportedIdentity(changed));
+    }
+    auto erased=identity;
+    erased.replace(20,12,QByteArray(12,char(255)));
+    CHECK(!tunuino::EcuPowerState::supportedIdentity(erased));
+    erased[31]=0;
+    CHECK(tunuino::EcuPowerState::supportedIdentity(erased));
     auto invalid=identity;invalid[8]=2;CHECK(!tunuino::EcuPowerState::supportedIdentity(invalid));
     invalid=identity;invalid[12]=8;CHECK(!tunuino::EcuPowerState::supportedIdentity(invalid));
     invalid=identity;invalid[0]=1;CHECK(!tunuino::EcuPowerState::supportedIdentity(invalid));
