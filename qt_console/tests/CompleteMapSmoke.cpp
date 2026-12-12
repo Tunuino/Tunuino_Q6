@@ -55,7 +55,13 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     if(!qEnvironmentVariable("TUNUINO_MENU_STYLE").isEmpty()){QFile css(qEnvironmentVariable("TUNUINO_MENU_STYLE"));CHECK(css.open(QIODevice::ReadOnly));app.setStyleSheet(QString::fromUtf8(css.readAll()));}
     QElapsedTimer elapsed;elapsed.start();const auto checkpoint=[&](const char *stage){std::cout<<"CompleteMapSmoke ["<<elapsed.elapsed()<<" ms] "<<stage<<std::endl;};
     checkpoint("construct main window");
-    MainWindow window;window.show();app.processEvents();auto *project=dynamic_cast<tunuino::MapProject*>(window.findChild<QObject*>("mapProject"));CHECK(project);
+    MainWindow window;window.show();app.processEvents();
+    if(!qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW").isEmpty()){
+        window.showNormal();window.resize(1100,680);app.processEvents();
+        CHECK(window.grab().save(qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW")));
+        std::_Exit(0);
+    }
+    auto *project=dynamic_cast<tunuino::MapProject*>(window.findChild<QObject*>("mapProject"));CHECK(project);
     auto *ecuSelection=dynamic_cast<tunuino::ProjectEcuSelection*>(window.findChild<QWidget*>("projectEcuSelection"));CHECK(ecuSelection&&ecuSelection->selected().isEmpty());
     auto *targetSession=window.findChild<tunuino::SerialSession*>();CHECK(targetSession&&!targetSession->targetAllowed());
     CHECK(!targetSession->open("locked-ecu")&&!targetSession->exchange("TUNUINO:W"));
@@ -496,18 +502,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     checkpoint("CAM sensitivity and monitors");
     auto *sensitivity=dynamic_cast<tunuino::SensitivityCurve*>(window.findChild<QWidget*>("cam1Sensitivity"));CHECK(sensitivity && sensitivity->isHidden());auto curveProject=project->capture(error);const auto oldPages=curveProject["pages"];auto curve=sensitivity->state();auto volts=curve["volts"].toArray();volts[1]=.60;curve["volts"]=volts;CHECK(sensitivity->restore(curve,true,error));auto changedCurve=project->capture(error);CHECK(changedCurve["pages"]==oldPages&&changedCurve["curves"]!=curveProject["curves"]);CHECK(project->apply(curveProject,error));CHECK(sensitivity->state()["volts"].toArray()[1].toDouble()==.53);auto invalidCurve=curve;auto invalidRpm=curve["rpm"].toArray();invalidRpm[1]=750;invalidCurve["rpm"]=invalidRpm;CHECK(!sensitivity->restore(invalidCurve,true,error));
     openSensor("inputs.cam1.monitor");CHECK(mdi->activeSubWindow()->windowTitle()=="CAM 1 - Signal and phase");openSensor("inputs.pressure.monitor");CHECK(mdi->activeSubWindow()->windowTitle()=="Pressure sensors");
-    auto *toolbar=window.findChild<QToolBar*>("MainToolbar");CHECK(toolbar&&toolbar->toolButtonStyle()==Qt::ToolButtonIconOnly&&toolbar->iconSize()==QSize(24,24));
-    QStringList shortcuts;for(auto *action:toolbar->actions())if(!action->isSeparator()){
-        shortcuts<<action->text();CHECK(!action->icon().isNull());
-        auto *button=qobject_cast<QToolButton*>(toolbar->widgetForAction(action));
-        CHECK(button&&button->defaultAction()==action&&button->toolButtonStyle()==Qt::ToolButtonIconOnly&&!button->toolTip().isEmpty());
-        CHECK(button->sizeHint().width()<40);
-        bool shared=false;for(auto *menuAction:window.menuBar()->actions())if(menuAction->menu()&&menuAction->menu()->actions().contains(action))shared=true;CHECK(shared);
-    }
-    CHECK(shortcuts==QStringList({"Write to ECU","Open Project...","Save Project as...","Restore desktops","Store desktops","Test outputs","Show assigned outputs","Show assigned inputs","Customize keys","Navigation sections...","Logbook","Autotune","General options","Scope","Graph Log","Tune Display"}));
-    CHECK(!toolbar->actions().first()->isEnabled());
-    if(!qEnvironmentVariable("TUNUINO_TOOLBAR_PREVIEW").isEmpty()){
-        QToolBar preview;preview.setToolButtonStyle(toolbar->toolButtonStyle());preview.setIconSize(toolbar->iconSize());preview.setMovable(false);preview.setStyleSheet(toolbar->styleSheet());for(auto *action:toolbar->actions())preview.addAction(action);preview.resize(720,36);preview.show();app.processEvents();CHECK(preview.grab().save(qEnvironmentVariable("TUNUINO_TOOLBAR_PREVIEW")));
+    CHECK(!window.findChild<QToolBar*>("MainToolbar"));
+    auto *shelf=window.findChild<QWidget*>("TelemetryShelf");
+    CHECK(shelf && shelf->findChild<QTabBar*>("desktopTabs") && shelf->findChild<QLineEdit*>("channelFilter"));
+    CHECK(window.menuBar()->cornerWidget(Qt::TopLeftCorner)==window.findChild<QPushButton*>("EcuConnectionBadge"));
+    const QStringList commands=QStringList({"Write to ECU","Open Project...","Save Project as...","Restore desktops","Store desktops","Test outputs","Show assigned outputs","Show assigned inputs","Customize keys","Navigation sections...","Logbook","Autotune","General options","Scope","Graph Log","Tune Display"});
+    for(const auto &name:commands){
+        QAction *command=nullptr;
+        for(auto *top:window.menuBar()->actions())if(top->menu())
+            for(auto *action:top->menu()->actions())if(action->text()==name)command=action;
+        CHECK(command);
+        if(name=="Write to ECU")CHECK(!command->isEnabled());
     }
     checkpoint("general options persistence");
     tunuino::GeneralOptionsDialog optionsDialog(&window);CHECK(!optionsDialog.findChild<QPushButton*>("Monitors and panels..."));CHECK(optionsDialog.findChild<QComboBox*>("appearance")&&optionsDialog.findChild<QComboBox*>("gaugeType"));CHECK(!optionsDialog.findChild<QComboBox*>("rtaAlgorithm")&&!optionsDialog.findChild<QCheckBox*>("loadY"));optionsDialog.findChild<QCheckBox*>("toolbar")->setChecked(false);optionsDialog.findChild<QComboBox*>("gaugeType")->setCurrentIndex(2);optionsDialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();CHECK(!tunuino::enabledOption("toolbar",true)&&tunuino::option("gaugeType",1)==2);QSettings().setValue("general/toolbar",true);QSettings().setValue("general/gaugeType",0);
