@@ -1,3 +1,4 @@
+#include <QScrollArea>
 #include <QStyledItemDelegate>
 #include <QActionGroup>
 #include <QHash>
@@ -423,6 +424,16 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Quick",{QString::fromUtf8(u8"R\u00e1pida"),QString::fromUtf8(u8"Schnell")}},
+        {"Full",{QString::fromUtf8(u8"Completa"),QString::fromUtf8(u8"Alle")}},
+        {"1  Connection",{QString::fromUtf8(u8"1  Liga\u00e7\u00e3o"),QString::fromUtf8(u8"1  Verbindung")}},
+        {"2  Engine",{QString::fromUtf8(u8"2  Motor"),QString::fromUtf8(u8"2  Motor")}},
+        {"3  Sensors",{QString::fromUtf8(u8"3  Sensores"),QString::fromUtf8(u8"3  Sensoren")}},
+        {"4  Project",{QString::fromUtf8(u8"4  Projeto"),QString::fromUtf8(u8"4  Projekt")}},
+        {"Saves a file on this PC. No ECU write.",{QString::fromUtf8(u8"Guarda um ficheiro no PC sem gravar na ECU."),QString::fromUtf8(u8"Speichert nur auf dem PC. Die ECU bleibt unver\u00e4ndert.")}},
+        {"Offline - check USB",{QString::fromUtf8(u8"Offline - verificar USB"),QString::fromUtf8(u8"Offline - USB pr\u00fcfen")}},
+        {"Online - view details",{QString::fromUtf8(u8"Online - ver detalhes"),QString::fromUtf8(u8"Online - Details anzeigen")}},
+        {"Waiting for data",{QString::fromUtf8(u8"A aguardar dados"),QString::fromUtf8(u8"Warte auf Daten")}},
         {QString::fromUtf8(u8"File"),{QString::fromUtf8(u8"Ficheiro"),QString::fromUtf8(u8"Datei")}},
         {QString::fromUtf8(u8"Edit"),{QString::fromUtf8(u8"Editar"),QString::fromUtf8(u8"Bearbeiten")}},
         {QString::fromUtf8(u8"Desktops"),{QString::fromUtf8(u8"\u00c1reas de trabalho"),QString::fromUtf8(u8"Arbeitsbereiche")}},
@@ -651,6 +662,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *navigationSearch = new QLineEdit(navigationPanel);
     navigationSearch->setPlaceholderText(tr("Search settings..."));
     navigationSearch->setClearButtonEnabled(true);
+    navigationSearch->setObjectName("navigationSearch");
     navigationLayout->addWidget(navigationSearch);
     auto consoleWords=QSharedPointer<ConsoleWords>::create();
     if(consoleWords->code!="de" && consoleWords->code!="pt")consoleWords->code="en";
@@ -4617,7 +4629,126 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         liveTimer->start();
         requestLive();
     });
+    // Quick access uses the same editors and read-only values as full navigation.
+    auto *modeStrip=new QWidget(navigationPanel);
+    auto *modeLayout=new QHBoxLayout(modeStrip);
+    modeLayout->setContentsMargins(0,0,0,0);
+    modeLayout->setSpacing(2);
+    auto *quickMode=new QPushButton(modeStrip);
+    auto *fullMode=new QPushButton(modeStrip);
+    quickMode->setObjectName("quickMode");
+    fullMode->setObjectName("fullMode");
+    for(auto *button:{quickMode,fullMode}){
+        button->setCheckable(true);
+        button->setAutoExclusive(true);
+        button->setStyleSheet("QPushButton{padding:5px 2px;background:#34383e;border:0;border-bottom:2px solid #494e55;}"
+                              "QPushButton:checked{background:#263f53;border-bottom:2px solid #49b3ff;color:white;}");
+        modeLayout->addWidget(button,1);
+    }
+    navigationLayout->insertWidget(0,modeStrip);
+    auto *quickScroll=new QScrollArea(navigationPanel);
+    quickScroll->setObjectName("quickSetup");
+    quickScroll->setFrameShape(QFrame::NoFrame);
+    quickScroll->setWidgetResizable(true);
+    auto *quickBody=new QWidget;
+    auto *quickLayout=new QVBoxLayout(quickBody);
+    quickLayout->setContentsMargins(2,2,2,6);
+    quickLayout->setSpacing(3);
+    quickScroll->setWidget(quickBody);
+    navigationLayout->addWidget(quickScroll,1);
+    const auto quickSection=[=](const QString &title){
+        auto *label=new QLabel(quickBody);
+        label->setProperty("quickLabel",title);
+        label->setStyleSheet("color:#e9ae55;font-weight:bold;padding:6px 1px 2px;");
+        quickLayout->addWidget(label);
+    };
+    const auto quickLink=[=](const QString &name,const QString &key){
+        auto *button=new QPushButton(quickBody);
+        button->setObjectName("quick_"+key);
+        button->setProperty("quickLabel",name);
+        button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        button->setStyleSheet("QPushButton{text-align:left;padding:5px 7px;background:#33383e;border:1px solid #454c54;}"
+                              "QPushButton:hover,QPushButton:focus{border-color:#49b3ff;background:#293f51;}");
+        quickLayout->addWidget(button);
+        connect(button,&QPushButton::clicked,this,[=]{
+            if(!ecuSelection->proteus())return;
+            if(key=="diagnostics"){showDiagnostics();return;}
+            if(key=="project"){saveProject->trigger();return;}
+            if(*parameterNavigation)(*parameterNavigation)(key);
+        });
+        return button;
+    };
+    quickSection("1  Connection");
+    auto *quickConnection=quickLink("Connection and sensors...","diagnostics");
+    quickLink("Proteus Pinout","io.configuration");
+    quickSection("2  Engine");
+    quickLink("Engine and cylinders","ignition.firing");
+    quickLink("Crankshaft trigger","ignition.primary");
+    quickLink("Injector connections","fuel.connections");
+    quickLink("Coil connections","ignition.connections");
+    quickSection("3  Sensors");
+    const QStringList quickKeys{"sensor:TPS","sensor:MAP","sensor:Lambda","sensor:CLT","sensor:IAT","sensor:Battery"};
+    const QStringList shortNames{"TPS","MAP","Lambda","CLT","IAT","Battery"};
+    const QStringList sensorTitles{"Throttle position (TPS / ETB 1 main)","Manifold pressure (MAP)","Oxygen sensor (Lambda)",
+        "Coolant temperature (CLT)","Intake air temperature (IAT)","Battery voltage"};
+    QList<QPushButton*> quickSensors;
+    for(int i=0;i<quickKeys.size();++i)quickSensors.append(quickLink(shortNames[i],quickKeys[i]));
+    quickSection("4  Project");
+    auto *quickSave=quickLink("Save Project as...","project");
+    auto *saveHint=new QLabel(quickBody);
+    saveHint->setProperty("quickLabel","Saves a file on this PC. No ECU write.");
+    saveHint->setWordWrap(true);
+    saveHint->setStyleSheet("color:#b4bdc8;padding:3px;");
+    quickLayout->addWidget(saveHint);
+    quickLayout->addStretch();
+    const auto refreshQuickValues=[=]{
+        if(!ecuSelection->proteus() || quickScroll->isHidden())return;
+        const bool fresh=*ecuOnline && sampleAge->isValid() && sampleAge->elapsed()<3000;
+        quickConnection->setText(!*ecuOnline ? uiText("Offline - check USB") :
+            fresh ? uiText("Online - view details") : uiText("Waiting for data"));
+        quickSave->setEnabled(saveProject->isEnabled());
+        for(int i=0;i<quickSensors.size();++i){
+            const auto value=fresh ? liveReadings->at(i+1)->text() : QString();
+            const auto reading=value.isEmpty() || value=="Unavailable" || value=="No telemetry"
+                ? QString::fromUtf8(u8"\u2014") : value;
+            quickSensors[i]->setText(uiText(shortNames[i])+"     "+reading);
+            quickSensors[i]->setToolTip(uiText(sensorTitles[i])+" | "+(reading==QString::fromUtf8(u8"\u2014")?uiText("Unavailable"):reading));
+        }
+    };
+    auto preferQuick=QSharedPointer<bool>::create(QSettings().value("interface/quickSetup",true).toBool());
+    const auto updateNavMode=[=]{
+        const bool proteus=ecuSelection->proteus();
+        const bool quick=proteus && *preferQuick && navigationSearch->text().trimmed().isEmpty();
+        modeStrip->setVisible(proteus);
+        (quick?quickMode:fullMode)->setChecked(true);
+        navigationTree->setVisible(!quick);
+        quickScroll->setVisible(quick);
+        refreshQuickValues();
+    };
+    const auto chooseMode=[=](bool quick){
+        *preferQuick=quick;
+        QSettings().setValue("interface/quickSetup",quick);
+        if(quick)navigationSearch->clear();
+        updateNavMode();
+    };
+    connect(quickMode,&QPushButton::clicked,this,[=]{chooseMode(true);});
+    connect(fullMode,&QPushButton::clicked,this,[=]{chooseMode(false);});
+    connect(navigationSearch,&QLineEdit::textChanged,this,updateNavMode);
+    connect(diagTimer,&QTimer::timeout,this,refreshQuickValues);
+    const auto translateQuick=[=]{
+        quickMode->setText(uiText("Quick"));
+        fullMode->setText(uiText("Full"));
+        for(auto *label:quickBody->findChildren<QLabel*>())
+            label->setText(uiText(label->property("quickLabel").toString()));
+        for(auto *button:quickBody->findChildren<QPushButton*>()){
+            const auto title=uiText(button->property("quickLabel").toString());
+            button->setText(title);
+            button->setToolTip(title);
+        }
+        refreshQuickValues();
+    };
     const auto enforceEcuSelection=[=] {
+        updateNavMode();
         setProperty("selectedEcu",ecuSelection->selected());
         session->setTargetAllowed(ecuSelection->proteus());
         proteusItem->setDisabled(!ecuSelection->proteus());
@@ -4657,6 +4788,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *languages=new QActionGroup(languageMenu);
     languages->setExclusive(true);
     const auto applyLanguage=[=]{
+        translateQuick();
         for(auto *action:findChildren<QAction*>()){
             if(!action->property("tunuinoSourceLabel").isValid()){
                 if(!consoleWords->labels.contains(action->text()))continue;
