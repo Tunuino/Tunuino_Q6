@@ -1,3 +1,6 @@
+#include <QStyledItemDelegate>
+#include <QActionGroup>
+#include <QHash>
 #include "calibration/SwitchInputs.h"
 #include "calibration/OilPressureProtection.h"
 #include <QPixmap>
@@ -416,6 +419,167 @@ private:
     double zoom_ = 1.0;
 };
 
+namespace {
+struct ConsoleWords {
+    QString code=QSettings().value("interface/language","en").toString();
+    QHash<QString,QStringList> labels{
+        {QString::fromUtf8(u8"File"),{QString::fromUtf8(u8"Ficheiro"),QString::fromUtf8(u8"Datei")}},
+        {QString::fromUtf8(u8"Edit"),{QString::fromUtf8(u8"Editar"),QString::fromUtf8(u8"Bearbeiten")}},
+        {QString::fromUtf8(u8"Desktops"),{QString::fromUtf8(u8"\u00c1reas de trabalho"),QString::fromUtf8(u8"Arbeitsbereiche")}},
+        {QString::fromUtf8(u8"Tools"),{QString::fromUtf8(u8"Ferramentas"),QString::fromUtf8(u8"Werkzeuge")}},
+        {QString::fromUtf8(u8"Window"),{QString::fromUtf8(u8"Janela"),QString::fromUtf8(u8"Fenster")}},
+        {QString::fromUtf8(u8"Update"),{QString::fromUtf8(u8"Atualiza\u00e7\u00e3o"),QString::fromUtf8(u8"Aktualisierung")}},
+        {QString::fromUtf8(u8"Help"),{QString::fromUtf8(u8"Ajuda"),QString::fromUtf8(u8"Hilfe")}},
+        {QString::fromUtf8(u8"Language"),{QString::fromUtf8(u8"Idioma"),QString::fromUtf8(u8"Sprache")}},
+        {QString::fromUtf8(u8"Open Project..."),{QString::fromUtf8(u8"Abrir projeto..."),QString::fromUtf8(u8"Projekt \u00f6ffnen...")}},
+        {QString::fromUtf8(u8"Save Project as..."),{QString::fromUtf8(u8"Guardar projeto como..."),QString::fromUtf8(u8"Projekt speichern unter...")}},
+        {QString::fromUtf8(u8"Project Comparator..."),{QString::fromUtf8(u8"Comparar projetos..."),QString::fromUtf8(u8"Projekte vergleichen...")}},
+        {QString::fromUtf8(u8"Full screen"),{QString::fromUtf8(u8"Ecr\u00e3 inteiro"),QString::fromUtf8(u8"Vollbild")}},
+        {QString::fromUtf8(u8"Exit"),{QString::fromUtf8(u8"Sair"),QString::fromUtf8(u8"Beenden")}},
+        {QString::fromUtf8(u8"Undo"),{QString::fromUtf8(u8"Anular"),QString::fromUtf8(u8"R\u00fcckg\u00e4ngig")}},
+        {QString::fromUtf8(u8"Redo"),{QString::fromUtf8(u8"Refazer"),QString::fromUtf8(u8"Wiederholen")}},
+        {QString::fromUtf8(u8"Show undo list.."),{QString::fromUtf8(u8"Hist\u00f3rico de altera\u00e7\u00f5es..."),QString::fromUtf8(u8"\u00c4nderungsverlauf...")}},
+        {QString::fromUtf8(u8"Restore desktops"),{QString::fromUtf8(u8"Repor \u00e1reas de trabalho"),QString::fromUtf8(u8"Arbeitsbereiche wiederherstellen")}},
+        {QString::fromUtf8(u8"Store desktops"),{QString::fromUtf8(u8"Guardar \u00e1reas de trabalho"),QString::fromUtf8(u8"Arbeitsbereiche speichern")}},
+        {QString::fromUtf8(u8"Update channel"),{QString::fromUtf8(u8"Canal de atualiza\u00e7\u00e3o"),QString::fromUtf8(u8"Update-Kanal")}},
+        {QString::fromUtf8(u8"About"),{QString::fromUtf8(u8"Acerca de"),QString::fromUtf8(u8"\u00dcber")}},
+        {QString::fromUtf8(u8"Write to ECU"),{QString::fromUtf8(u8"Gravar na ECU"),QString::fromUtf8(u8"In ECU schreiben")}},
+        {QString::fromUtf8(u8"Firmware / USB DFU"),{QString::fromUtf8(u8"Firmware / USB DFU"),QString::fromUtf8(u8"Firmware / USB DFU")}},
+        {QString::fromUtf8(u8"USB DFU status / instructions"),{QString::fromUtf8(u8"Estado e instru\u00e7\u00f5es USB DFU"),QString::fromUtf8(u8"USB DFU \u2013 Status und Anleitung")}},
+        {QString::fromUtf8(u8"Test outputs"),{QString::fromUtf8(u8"Testar sa\u00eddas"),QString::fromUtf8(u8"Ausg\u00e4nge testen")}},
+        {QString::fromUtf8(u8"Show assigned outputs"),{QString::fromUtf8(u8"Ver sa\u00eddas atribu\u00eddas"),QString::fromUtf8(u8"Zugewiesene Ausg\u00e4nge anzeigen")}},
+        {QString::fromUtf8(u8"Show assigned inputs"),{QString::fromUtf8(u8"Ver entradas atribu\u00eddas"),QString::fromUtf8(u8"Zugewiesene Eing\u00e4nge anzeigen")}},
+        {QString::fromUtf8(u8"Customize keys"),{QString::fromUtf8(u8"Personalizar teclas"),QString::fromUtf8(u8"Tasten anpassen")}},
+        {QString::fromUtf8(u8"Navigation sections..."),{QString::fromUtf8(u8"Sec\u00e7\u00f5es de navega\u00e7\u00e3o..."),QString::fromUtf8(u8"Navigationsbereiche...")}},
+        {QString::fromUtf8(u8"General options"),{QString::fromUtf8(u8"Op\u00e7\u00f5es gerais"),QString::fromUtf8(u8"Allgemeine Einstellungen")}},
+        {QString::fromUtf8(u8"Logbook"),{QString::fromUtf8(u8"Di\u00e1rio"),QString::fromUtf8(u8"Logbuch")}},
+        {QString::fromUtf8(u8"Scope"),{QString::fromUtf8(u8"Oscilosc\u00f3pio"),QString::fromUtf8(u8"Oszilloskop")}},
+        {QString::fromUtf8(u8"Graph Log"),{QString::fromUtf8(u8"Registo gr\u00e1fico"),QString::fromUtf8(u8"Grafische Aufzeichnung")}},
+        {QString::fromUtf8(u8"Tune Display"),{QString::fromUtf8(u8"Painel de afina\u00e7\u00e3o"),QString::fromUtf8(u8"Abstimmungsanzeige")}},
+        {QString::fromUtf8(u8"Connection and sensors..."),{QString::fromUtf8(u8"Liga\u00e7\u00e3o e sensores..."),QString::fromUtf8(u8"Verbindung und Sensoren...")}},
+        {QString::fromUtf8(u8"Search settings..."),{QString::fromUtf8(u8"Pesquisar defini\u00e7\u00f5es..."),QString::fromUtf8(u8"Einstellungen suchen...")}},
+        {QString::fromUtf8(u8"1. Select ECU"),{QString::fromUtf8(u8"1. Selecionar ECU"),QString::fromUtf8(u8"1. ECU ausw\u00e4hlen")}},
+        {QString::fromUtf8(u8"Use selected ECU"),{QString::fromUtf8(u8"Usar ECU selecionada"),QString::fromUtf8(u8"Ausgew\u00e4hlte ECU verwenden")}},
+        {QString::fromUtf8(u8"Proteus selected. UAefi locked."),{QString::fromUtf8(u8"Proteus selecionada. UAefi bloqueada."),QString::fromUtf8(u8"Proteus ausgew\u00e4hlt. UAefi gesperrt.")}},
+        {QString::fromUtf8(u8"ECU setup"),{QString::fromUtf8(u8"Configura\u00e7\u00e3o da ECU"),QString::fromUtf8(u8"ECU-Einstellungen")}},
+        {QString::fromUtf8(u8"Proteus Pinout"),{QString::fromUtf8(u8"Pinagem Proteus"),QString::fromUtf8(u8"Proteus-Pinbelegung")}},
+        {QString::fromUtf8(u8"UAefi Pinout"),{QString::fromUtf8(u8"Pinagem UAefi"),QString::fromUtf8(u8"UAefi-Pinbelegung")}},
+        {QString::fromUtf8(u8"Sensors and inputs"),{QString::fromUtf8(u8"Sensores e entradas"),QString::fromUtf8(u8"Sensoren und Eing\u00e4nge")}},
+        {QString::fromUtf8(u8"Switch inputs"),{QString::fromUtf8(u8"Entradas de interruptores"),QString::fromUtf8(u8"Schaltereing\u00e4nge")}},
+        {QString::fromUtf8(u8"CAM 1 signal conditioning"),{QString::fromUtf8(u8"Tratamento do sinal CAM 1"),QString::fromUtf8(u8"Signalaufbereitung CAM 1")}},
+        {QString::fromUtf8(u8"CAM 2 sensor"),{QString::fromUtf8(u8"Sensor CAM 2"),QString::fromUtf8(u8"CAM-2-Sensor")}},
+        {QString::fromUtf8(u8"Vehicle speed sensor"),{QString::fromUtf8(u8"Sensor de velocidade"),QString::fromUtf8(u8"Geschwindigkeitssensor")}},
+        {QString::fromUtf8(u8"Vehicle speed calibration"),{QString::fromUtf8(u8"Calibra\u00e7\u00e3o da velocidade"),QString::fromUtf8(u8"Geschwindigkeit kalibrieren")}},
+        {QString::fromUtf8(u8"Oxygen sensor (Lambda)"),{QString::fromUtf8(u8"Sonda lambda"),QString::fromUtf8(u8"Lambdasonde")}},
+        {QString::fromUtf8(u8"Throttle position (TPS / ETB 1 main)"),{QString::fromUtf8(u8"Posi\u00e7\u00e3o da borboleta (TPS / ETB 1)"),QString::fromUtf8(u8"Drosselklappenstellung (TPS / ETB 1)")}},
+        {QString::fromUtf8(u8"Accelerator pedal (PPS)"),{QString::fromUtf8(u8"Pedal do acelerador (PPS)"),QString::fromUtf8(u8"Gaspedal (PPS)")}},
+        {QString::fromUtf8(u8"Intake air temperature (IAT)"),{QString::fromUtf8(u8"Temperatura do ar de admiss\u00e3o (IAT)"),QString::fromUtf8(u8"Ansauglufttemperatur (IAT)")}},
+        {QString::fromUtf8(u8"Coolant temperature (CLT)"),{QString::fromUtf8(u8"Temperatura do l\u00edquido de refrigera\u00e7\u00e3o (CLT)"),QString::fromUtf8(u8"K\u00fchlmitteltemperatur (CLT)")}},
+        {QString::fromUtf8(u8"Manifold pressure (MAP)"),{QString::fromUtf8(u8"Press\u00e3o do coletor (MAP)"),QString::fromUtf8(u8"Saugrohrdruck (MAP)")}},
+        {QString::fromUtf8(u8"Fuel pressure"),{QString::fromUtf8(u8"Press\u00e3o do combust\u00edvel"),QString::fromUtf8(u8"Kraftstoffdruck")}},
+        {QString::fromUtf8(u8"Oil pressure"),{QString::fromUtf8(u8"Press\u00e3o do \u00f3leo"),QString::fromUtf8(u8"\u00d6ldruck")}},
+        {QString::fromUtf8(u8"Battery voltage"),{QString::fromUtf8(u8"Tens\u00e3o da bateria"),QString::fromUtf8(u8"Batteriespannung")}},
+        {QString::fromUtf8(u8"Outputs"),{QString::fromUtf8(u8"Sa\u00eddas"),QString::fromUtf8(u8"Ausg\u00e4nge")}},
+        {QString::fromUtf8(u8"PWM outputs"),{QString::fromUtf8(u8"Sa\u00eddas PWM"),QString::fromUtf8(u8"PWM-Ausg\u00e4nge")}},
+        {QString::fromUtf8(u8"Fuel pump"),{QString::fromUtf8(u8"Bomba de combust\u00edvel"),QString::fromUtf8(u8"Kraftstoffpumpe")}},
+        {QString::fromUtf8(u8"Coolant fan"),{QString::fromUtf8(u8"Ventoinha do radiador"),QString::fromUtf8(u8"K\u00fchlerl\u00fcfter")}},
+        {QString::fromUtf8(u8"Main relay"),{QString::fromUtf8(u8"Rel\u00e9 principal"),QString::fromUtf8(u8"Hauptrelais")}},
+        {QString::fromUtf8(u8"Engine protection"),{QString::fromUtf8(u8"Prote\u00e7\u00e3o do motor"),QString::fromUtf8(u8"Motorschutz")}},
+        {QString::fromUtf8(u8"Engine setup"),{QString::fromUtf8(u8"Configura\u00e7\u00e3o do motor"),QString::fromUtf8(u8"Motoreinstellungen")}},
+        {QString::fromUtf8(u8"Engine and cylinders"),{QString::fromUtf8(u8"Motor e cilindros"),QString::fromUtf8(u8"Motor und Zylinder")}},
+        {QString::fromUtf8(u8"Crankshaft trigger"),{QString::fromUtf8(u8"Sinal da cambota"),QString::fromUtf8(u8"Kurbelwellensignal")}},
+        {QString::fromUtf8(u8"Camshaft synchronization"),{QString::fromUtf8(u8"Sincroniza\u00e7\u00e3o da \u00e1rvore de cames"),QString::fromUtf8(u8"Nockenwellensynchronisation")}},
+        {QString::fromUtf8(u8"Battery compensation"),{QString::fromUtf8(u8"Compensa\u00e7\u00e3o da bateria"),QString::fromUtf8(u8"Batteriespannungskorrektur")}},
+        {QString::fromUtf8(u8"Fueling"),{QString::fromUtf8(u8"Combust\u00edvel"),QString::fromUtf8(u8"Kraftstoff")}},
+        {QString::fromUtf8(u8"Fuel Table"),{QString::fromUtf8(u8"Mapa de combust\u00edvel"),QString::fromUtf8(u8"Kraftstoffkennfeld")}},
+        {QString::fromUtf8(u8"AFR Target"),{QString::fromUtf8(u8"AFR alvo"),QString::fromUtf8(u8"AFR-Sollwert")}},
+        {QString::fromUtf8(u8"Fuel 3D Graph"),{QString::fromUtf8(u8"Gr\u00e1fico 3D de combust\u00edvel"),QString::fromUtf8(u8"3D-Kraftstoffkennfeld")}},
+        {QString::fromUtf8(u8"Fuel calculation"),{QString::fromUtf8(u8"C\u00e1lculo de combust\u00edvel"),QString::fromUtf8(u8"Kraftstoffberechnung")}},
+        {QString::fromUtf8(u8"Target lambda"),{QString::fromUtf8(u8"Lambda alvo"),QString::fromUtf8(u8"Lambda-Sollwert")}},
+        {QString::fromUtf8(u8"Injector dead time"),{QString::fromUtf8(u8"Tempo morto do injetor"),QString::fromUtf8(u8"Einspritzventil-Totzeit")}},
+        {QString::fromUtf8(u8"Warmup enrichment"),{QString::fromUtf8(u8"Enriquecimento a frio"),QString::fromUtf8(u8"Warmlaufanreicherung")}},
+        {QString::fromUtf8(u8"Acceleration enrichment"),{QString::fromUtf8(u8"Enriquecimento em acelera\u00e7\u00e3o"),QString::fromUtf8(u8"Beschleunigungsanreicherung")}},
+        {QString::fromUtf8(u8"Fuel cut"),{QString::fromUtf8(u8"Corte de combust\u00edvel"),QString::fromUtf8(u8"Kraftstoffabschaltung")}},
+        {QString::fromUtf8(u8"Cylinder fuel trim"),{QString::fromUtf8(u8"Corre\u00e7\u00e3o por cilindro"),QString::fromUtf8(u8"Zylinderkorrektur")}},
+        {QString::fromUtf8(u8"Lambda correction"),{QString::fromUtf8(u8"Corre\u00e7\u00e3o lambda"),QString::fromUtf8(u8"Lambdakorrektur")}},
+        {QString::fromUtf8(u8"Lean protection"),{QString::fromUtf8(u8"Prote\u00e7\u00e3o contra mistura pobre"),QString::fromUtf8(u8"Magerschutz")}},
+        {QString::fromUtf8(u8"Injector connections"),{QString::fromUtf8(u8"Liga\u00e7\u00f5es dos injetores"),QString::fromUtf8(u8"Einspritzventilanschl\u00fcsse")}},
+        {QString::fromUtf8(u8"Ignition"),{QString::fromUtf8(u8"Igni\u00e7\u00e3o"),QString::fromUtf8(u8"Z\u00fcndung")}},
+        {QString::fromUtf8(u8"Ignition Table"),{QString::fromUtf8(u8"Mapa de igni\u00e7\u00e3o"),QString::fromUtf8(u8"Z\u00fcndkennfeld")}},
+        {QString::fromUtf8(u8"Ignition 3D Graph"),{QString::fromUtf8(u8"Gr\u00e1fico 3D de igni\u00e7\u00e3o"),QString::fromUtf8(u8"3D-Z\u00fcndkennfeld")}},
+        {QString::fromUtf8(u8"Coil connections"),{QString::fromUtf8(u8"Liga\u00e7\u00f5es das bobinas"),QString::fromUtf8(u8"Z\u00fcndspulenanschl\u00fcsse")}},
+        {QString::fromUtf8(u8"Coil dwell"),{QString::fromUtf8(u8"Tempo de carga da bobina"),QString::fromUtf8(u8"Spulenladezeit")}},
+        {QString::fromUtf8(u8"Air temperature correction"),{QString::fromUtf8(u8"Corre\u00e7\u00e3o da temperatura do ar"),QString::fromUtf8(u8"Lufttemperaturkorrektur")}},
+        {QString::fromUtf8(u8"Cylinder ignition trim"),{QString::fromUtf8(u8"Corre\u00e7\u00e3o de igni\u00e7\u00e3o por cilindro"),QString::fromUtf8(u8"Z\u00fcndkorrektur je Zylinder")}},
+        {QString::fromUtf8(u8"Rev limiters"),{QString::fromUtf8(u8"Limitadores de rota\u00e7\u00e3o"),QString::fromUtf8(u8"Drehzahlbegrenzer")}},
+        {QString::fromUtf8(u8"Parameters"),{QString::fromUtf8(u8"Par\u00e2metros"),QString::fromUtf8(u8"Parameter")}},
+        {QString::fromUtf8(u8"Diagnostics"),{QString::fromUtf8(u8"Diagn\u00f3stico"),QString::fromUtf8(u8"Diagnose")}},
+        {QString::fromUtf8(u8"Logs"),{QString::fromUtf8(u8"Registos"),QString::fromUtf8(u8"Aufzeichnungen")}},
+        {QString::fromUtf8(u8"Text Log"),{QString::fromUtf8(u8"Registo de texto"),QString::fromUtf8(u8"Textprotokoll")}},
+        {QString::fromUtf8(u8"Scatter Plot"),{QString::fromUtf8(u8"Dispers\u00e3o"),QString::fromUtf8(u8"Streudiagramm")}},
+        {QString::fromUtf8(u8"Engine Status"),{QString::fromUtf8(u8"Estado do motor"),QString::fromUtf8(u8"Motorstatus")}},
+        {QString::fromUtf8(u8"Copy report"),{QString::fromUtf8(u8"Copiar relat\u00f3rio"),QString::fromUtf8(u8"Bericht kopieren")}},
+        {QString::fromUtf8(u8"Close"),{QString::fromUtf8(u8"Fechar"),QString::fromUtf8(u8"Schlie\u00dfen")}},
+        {QString::fromUtf8(u8"Unavailable"),{QString::fromUtf8(u8"Indispon\u00edvel"),QString::fromUtf8(u8"Nicht verf\u00fcgbar")}},
+        {QString::fromUtf8(u8"Battery"),{QString::fromUtf8(u8"Bateria"),QString::fromUtf8(u8"Batterie")}},
+        {QString::fromUtf8(u8"Fuel"),{QString::fromUtf8(u8"Combust\u00edvel"),QString::fromUtf8(u8"Kraftstoff")}},
+        {QString::fromUtf8(u8"AFR target"),{QString::fromUtf8(u8"AFR alvo"),QString::fromUtf8(u8"AFR-Sollwert")}},
+        {QString::fromUtf8(u8"SENSOR READINGS"),{QString::fromUtf8(u8"LEITURAS DOS SENSORES"),QString::fromUtf8(u8"SENSORWERTE")}},
+        {QString::fromUtf8(u8"Read from ECU"),{QString::fromUtf8(u8"Lido da ECU"),QString::fromUtf8(u8"Aus ECU gelesen")}},
+        {QString::fromUtf8(u8"No current data"),{QString::fromUtf8(u8"Sem dados atuais"),QString::fromUtf8(u8"Keine aktuellen Daten")}},
+        {QString::fromUtf8(u8"Sensor calibration: %1"),{QString::fromUtf8(u8"Calibra\u00e7\u00e3o dos sensores: %1"),QString::fromUtf8(u8"Sensorkalibrierung: %1")}},
+        {QString::fromUtf8(u8"ADC available"),{QString::fromUtf8(u8"ADC dispon\u00edvel"),QString::fromUtf8(u8"ADC verf\u00fcgbar")}},
+        {QString::fromUtf8(u8"ADC unavailable"),{QString::fromUtf8(u8"ADC indispon\u00edvel"),QString::fromUtf8(u8"ADC nicht verf\u00fcgbar")}},
+        {QString::fromUtf8(u8"External power confirmed"),{QString::fromUtf8(u8"Alimenta\u00e7\u00e3o externa confirmada"),QString::fromUtf8(u8"Externe Versorgung best\u00e4tigt")}},
+        {QString::fromUtf8(u8"External power not confirmed"),{QString::fromUtf8(u8"Alimenta\u00e7\u00e3o externa por confirmar"),QString::fromUtf8(u8"Externe Versorgung nicht best\u00e4tigt")}},
+        {QString::fromUtf8(u8"ECU uptime: %1 s"),{QString::fromUtf8(u8"ECU ligada h\u00e1 %1 s"),QString::fromUtf8(u8"ECU-Laufzeit: %1 s")}},
+        {QString::fromUtf8(u8"synchronised"),{QString::fromUtf8(u8"sincronizado"),QString::fromUtf8(u8"synchronisiert")}},
+        {QString::fromUtf8(u8"not synchronised"),{QString::fromUtf8(u8"sem sincroniza\u00e7\u00e3o"),QString::fromUtf8(u8"nicht synchronisiert")}},
+        {QString::fromUtf8(u8"Open project values may differ from ECU data."),{QString::fromUtf8(u8"Os valores do projeto podem diferir dos da ECU."),QString::fromUtf8(u8"Projektwerte k\u00f6nnen von den ECU-Daten abweichen.")}},
+        {QString::fromUtf8(u8"No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."),{QString::fromUtf8(u8"Sem dados. Selecione Proteus e ligue a ECU por USB. As leituras s\u00e3o limpas ao desligar."),QString::fromUtf8(u8"Keine Daten. Proteus ausw\u00e4hlen und ECU \u00fcber USB verbinden. Bei Verbindungsabbruch werden die Messwerte gel\u00f6scht.")}},
+        {QString::fromUtf8(u8"Proteus | Connection and sensors"),{QString::fromUtf8(u8"Proteus | Liga\u00e7\u00e3o e sensores"),QString::fromUtf8(u8"Proteus | Verbindung und Sensoren")}},
+        {QString::fromUtf8(u8"Trigger: %1 | Errors: %2"),{QString::fromUtf8(u8"Sinal: %1 | Erros: %2"),QString::fromUtf8(u8"Trigger: %1 | Fehler: %2")}},
+        {QString::fromUtf8(u8"ECU DATA | Generation %1"),{QString::fromUtf8(u8"DADOS DA ECU | Gera\u00e7\u00e3o %1"),QString::fromUtf8(u8"ECU-DATEN | Generation %1")}},
+        {QString::fromUtf8(u8" | Last sample %1 s ago"),{QString::fromUtf8(u8" | \u00daltima leitura h\u00e1 %1 s"),QString::fromUtf8(u8" | Letzter Messwert vor %1 s")}},
+        {QString::fromUtf8(u8"Online | ECU connected"),{QString::fromUtf8(u8"Online | ECU ligada"),QString::fromUtf8(u8"Online | ECU verbunden")}},
+        {QString::fromUtf8(u8"Online | USB bench connection; external ECU power not confirmed"),{QString::fromUtf8(u8"Online | USB ligado, alimenta\u00e7\u00e3o externa por confirmar"),QString::fromUtf8(u8"Online | USB verbunden, externe Versorgung nicht best\u00e4tigt")}},
+        {QString::fromUtf8(u8"Offline | Waiting for ECU"),{QString::fromUtf8(u8"Offline | A aguardar ECU"),QString::fromUtf8(u8"Offline | Warten auf ECU")}},
+        {QString::fromUtf8(u8"Offline | Detecting ECU"),{QString::fromUtf8(u8"Offline | A procurar ECU"),QString::fromUtf8(u8"Offline | ECU wird gesucht")}},
+        {QString::fromUtf8(u8"ECU disconnected"),{QString::fromUtf8(u8"ECU desligada"),QString::fromUtf8(u8"ECU getrennt")}},
+        {QString::fromUtf8(u8"ECU live: uptime %1 s | ADC %2 | trigger %3 | RPM/MAP/Lambda/CLT mask 0x%4 | trigger errors %5"),{QString::fromUtf8(u8"ECU ligada h\u00e1 %1 s | ADC %2 | Sinal %3 | RPM/MAP/Lambda/CLT 0x%4 | Erros %5"),QString::fromUtf8(u8"ECU-Laufzeit %1 s | ADC %2 | Trigger %3 | RPM/MAP/Lambda/CLT 0x%4 | Fehler %5")}},
+        {QString::fromUtf8(u8"unavailable"),{QString::fromUtf8(u8"indispon\u00edvel"),QString::fromUtf8(u8"nicht verf\u00fcgbar")}},
+        {QString::fromUtf8(u8" (no sync, ECU reports zero)"),{QString::fromUtf8(u8" (sem sincroniza\u00e7\u00e3o, ECU indica zero)"),QString::fromUtf8(u8" (ohne Synchronisation, ECU meldet null)")}},
+    };
+    QString display(const QString &source) const {
+        if(code=="en")return source;
+        const auto it=labels.constFind(source);
+        return it==labels.cend()?source:it.value().at(code=="de"?1:0);
+    }
+    static QString normalized(const QString &text) {
+        return text.normalized(QString::NormalizationForm_D).toCaseFolded()
+            .remove(QRegularExpression(QStringLiteral("[\\p{M}]")));
+    }
+    bool matches(const QString &source,const QString &query) const {
+        if(source.contains(query,Qt::CaseInsensitive))return true;
+        const auto term=normalized(query);
+        for(const auto &label:labels.value(source))
+            if(normalized(label).contains(term))return true;
+        return false;
+    }
+};
+// Translate only what is drawn. Tree labels are persistent settings keys.
+class ConsoleTreeLabels final : public QStyledItemDelegate {
+    QSharedPointer<ConsoleWords> words;
+public:
+    ConsoleTreeLabels(QTreeWidget *tree,QSharedPointer<ConsoleWords> w)
+        :QStyledItemDelegate(tree),words(w){}
+    void initStyleOption(QStyleOptionViewItem *option,const QModelIndex &index) const override {
+        QStyledItemDelegate::initStyleOption(option,index);
+        option->text=words->display(option->text);
+    }
+};
+}
+
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *ecuSelection=new tunuino::ProjectEcuSelection(this);
     setWindowTitle("Tunuino Console");
@@ -489,7 +653,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     navigationSearch->setClearButtonEnabled(true);
     navigationLayout->addWidget(ecuSelection);
     navigationLayout->addWidget(navigationSearch);
+    auto consoleWords=QSharedPointer<ConsoleWords>::create();
+    if(consoleWords->code!="de" && consoleWords->code!="pt")consoleWords->code="en";
+    const auto uiText=[consoleWords](const QString &source){return consoleWords->display(source);};
     auto *navigationTree = new QTreeWidget(navigationPanel);
+    navigationTree->setItemDelegate(new ConsoleTreeLabels(navigationTree,consoleWords));
     navigationTree->setObjectName("MainNavigation");navigationTree->setStyleSheet("QTreeWidget{font-family:'Segoe UI';font-size:10pt;}QTreeWidget::item{padding:1px 0;min-height:21px;}QTreeWidget::item:selected{background:#168bd2;color:white;}");navigationTree->setIconSize(QSize(18,18));
     navigationTree->setHeaderHidden(true);
     navigationTree->setIndentation(16);
@@ -633,9 +801,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
         else if (!item->parent()) item->setExpanded(!item->isExpanded());
     });
-    connect(navigationSearch, &QLineEdit::textChanged, navigationTree, [navigationTree](const QString &query) {
+    connect(navigationSearch, &QLineEdit::textChanged, navigationTree, [navigationTree,consoleWords](const QString &query) {
         const QString term = query.trimmed();
-        std::function<bool(QTreeWidgetItem*,bool)> filter=[&](QTreeWidgetItem *item,bool inherited){const bool own=inherited||term.isEmpty()||item->text(0).contains(term,Qt::CaseInsensitive);bool match=own;for(int i=0;i<item->childCount();++i)match=filter(item->child(i),own)||match;item->setHidden(!match);if(!term.isEmpty()&&match)item->setExpanded(true);return match;};
+        std::function<bool(QTreeWidgetItem*,bool)> filter=[&](QTreeWidgetItem *item,bool inherited){const bool own=inherited||term.isEmpty()||consoleWords->matches(item->text(0),term);bool match=own;for(int i=0;i<item->childCount();++i)match=filter(item->child(i),own)||match;item->setHidden(!match);if(!term.isEmpty()&&match)item->setExpanded(true);return match;};
         for(int i=0;i<navigationTree->topLevelItemCount();++i){auto *category=navigationTree->topLevelItem(i);const bool match=filter(category,false);category->setHidden(!match||!QSettings().value("tools/strategies/"+category->text(0),true).toBool());}
     });
     fuelingCategory->setExpanded(true);
@@ -3285,9 +3453,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     diagTimer->setInterval(500);
     const auto refreshDiagTitle = [=]{
         const QString age = sampleAge->isValid()
-            ? tr(" | Last sample %1 s ago").arg(sampleAge->elapsed()/1000)
+            ? uiText(" | Last sample %1 s ago").arg(sampleAge->elapsed()/1000)
             : QString();
-        diagTitle->setText(connectionStatus_->text()+age);
+        diagTitle->setText(uiText(connectionStatus_->text())+age);
         connectionBadge->setToolTip(connectionStatus_->text()+"\n"+connectionStatus_->toolTip()
             +tr("\nClick for connection and sensor details"));
     };
@@ -3309,7 +3477,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             : QStringLiteral("color: #aaaaaa; font-weight: bold; padding: 4px 12px;"));
         if (!online) {
             sampleAge->invalidate();
-            diagReport->setPlainText(tr("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
+            diagReport->setPlainText(uiText("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
             dbwSignals->available=false;dbwSignals->invalidate();
             for(auto *panel:*sensorPanels)panel->setAvailable(false);for(auto *panel:*inputPanels)panel->setAvailable(false);
             for(auto *panel:*parameterPanels)panel->setAvailable(false);triggerWizard->setAvailable(false);
@@ -4353,30 +4521,30 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             const quint8 flags = quint8(data[1 + 39]);
             const quint32 uptimeSeconds = u32(1 + 32);
             sampleAge->start();
-            QStringList channelNames{tr("RPM"),tr("TPS"),tr("MAP"),tr("Lambda"),tr("CLT"),tr("IAT"),tr("Battery")};
+            QStringList channelNames{uiText("RPM"),uiText("TPS"),uiText("MAP"),uiText("Lambda"),uiText("CLT"),uiText("IAT"),uiText("Battery")};
             QStringList report{connectionStatus_->toolTip(),
-                tr("ECU uptime: %1 s").arg(uptimeSeconds),
-                powered ? tr("External power confirmed") : tr("External power not confirmed"),
-                (flags & 1) ? tr("ADC available") : tr("ADC unavailable"),
-                tr("Trigger: %1 | Errors: %2").arg((flags & 8) ? tr("synchronised") : tr("not synchronised")).arg(triggerErrors),
-                QString(),tr("SENSOR READINGS")};
+                uiText("ECU uptime: %1 s").arg(uptimeSeconds),
+                powered ? uiText("External power confirmed") : uiText("External power not confirmed"),
+                (flags & 1) ? uiText("ADC available") : uiText("ADC unavailable"),
+                uiText("Trigger: %1 | Errors: %2").arg((flags & 8) ? uiText("synchronised") : uiText("not synchronised")).arg(triggerErrors),
+                QString(),uiText("SENSOR READINGS")};
             for (int n=0; n<channelNames.size() && n<liveReadings->size(); ++n) {
-                QString reading=liveReadings->at(n)->text();
-                if (n==0 && stoppedEngine) reading+=tr(" (no sync, ECU reports zero)");
+                QString reading=uiText(liveReadings->at(n)->text());
+                if (n==0 && stoppedEngine) reading+=uiText(" (no sync, ECU reports zero)");
                 report << channelNames.at(n)+": "+reading;
             }
-            report << QString() << tr("ECU DATA | Generation %1").arg(*ecuGeneration);
+            report << QString() << uiText("ECU DATA | Generation %1").arg(*ecuGeneration);
             const auto baseStatus=[=](const QByteArray &id,quint32 gen,bool present){
                 return present && gen && gen==*ecuGeneration && id==*ecuIdentity
-                    ? tr("Read from ECU") : tr("No current data");
+                    ? uiText("Read from ECU") : uiText("No current data");
             };
-            const QStringList pages{tr("Fuel"),tr("Ignition"),tr("AFR target")};
+            const QStringList pages{uiText("Fuel"),uiText("Ignition"),uiText("AFR target")};
             for(int n=0;n<pages.size();++n){
                 const auto &base=(*mapBases)[n];
                 report << pages.at(n)+": "+baseStatus(base.identity,base.generation,!base.bytes.isEmpty());
             }
-            report << tr("Sensor calibration: %1").arg(baseStatus(sensorBase->identity,sensorBase->generation,!sensorBase->header.isEmpty()));
-            if (*projectLoaded) report << tr("Open project values may differ from ECU data.");
+            report << uiText("Sensor calibration: %1").arg(baseStatus(sensorBase->identity,sensorBase->generation,!sensorBase->header.isEmpty()));
+            if (*projectLoaded) report << uiText("Open project values may differ from ECU data.");
             const QString summary=report.join('\n');
             if (diagReport->toPlainText()!=summary) {
                 const int scroll = diagReport->verticalScrollBar()->value();
@@ -4384,10 +4552,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                 diagReport->verticalScrollBar()->setValue(scroll);
             }
             refreshDiagTitle();
-            statusBar()->showMessage(tr("ECU live: uptime %1 s | ADC %2 | trigger %3 | RPM/MAP/Lambda/CLT mask 0x%4 | trigger errors %5")
+            statusBar()->showMessage(uiText("ECU live: uptime %1 s | ADC %2 | trigger %3 | RPM/MAP/Lambda/CLT mask 0x%4 | trigger errors %5")
                 .arg(uptimeSeconds)
-                .arg((flags & 1) ? tr("OK") : tr("unavailable"))
-                .arg((flags & 8) ? tr("synchronised") : tr("not synchronised"))
+                .arg((flags & 1) ? uiText("OK") : uiText("unavailable"))
+                .arg((flags & 8) ? uiText("synchronised") : uiText("not synchronised"))
                 .arg(QString::number(mask, 16))
                 .arg(triggerErrors));
             return;
@@ -4438,6 +4606,47 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto enforcing=QSharedPointer<bool>::create(false);
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*){if(*enforcing)return;*enforcing=true;enforceEcuSelection();*enforcing=false;});
     enforceEcuSelection();
+    // Change presentation without reconstructing the session or the editors.
+    auto *languageMenu=helpMenu->addMenu("Language");
+    languageMenu->setObjectName("ConsoleLanguage");
+    auto *languages=new QActionGroup(languageMenu);
+    languages->setExclusive(true);
+    const auto applyLanguage=[=]{
+        for(auto *action:findChildren<QAction*>()){
+            if(!action->property("tunuinoSourceLabel").isValid()){
+                if(!consoleWords->labels.contains(action->text()))continue;
+                action->setProperty("tunuinoSourceLabel",action->text());
+            }
+            action->setText(uiText(action->property("tunuinoSourceLabel").toString()));
+        }
+        navigationSearch->setPlaceholderText(uiText("Search settings..."));
+        navigationTree->viewport()->update();
+        navigationTree->doItemsLayout();
+        for(auto *button:ecuSelection->findChildren<QPushButton*>())
+            if(button->objectName()=="projectEcuApply")button->setText(uiText("Use selected ECU"));
+        for(auto *label:ecuSelection->findChildren<QLabel*>()){
+            if(label->text()=="1. Select ECU")label->setProperty("ecuPrompt",true);
+            if(label->property("ecuPrompt").toBool())label->setText(uiText("1. Select ECU"));
+        }
+        diagnostics->setWindowTitle(uiText("Proteus | Connection and sensors"));
+        copyReport->setText(uiText("Copy report"));
+        closeReport->setText(uiText("Close"));
+        if(!sampleAge->isValid())diagReport->setPlainText(uiText("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
+        refreshDiagTitle();
+    };
+    for(const auto &code:QStringList{"en","pt","de"}){
+        auto *choice=languageMenu->addAction(code=="pt"?QString::fromUtf8(u8"Portugu\u00eas"):code=="de"?QStringLiteral("Deutsch"):QStringLiteral("English"));
+        choice->setObjectName("language_"+code);
+        choice->setCheckable(true);
+        languages->addAction(choice);
+        choice->setChecked(consoleWords->code==code);
+        connect(choice,&QAction::triggered,this,[=]{
+            consoleWords->code=code;
+            QSettings().setValue("interface/language",code);
+            applyLanguage();
+        });
+    }
+    applyLanguage();
     autoConnection->start();
     statusBar()->showMessage(tr("Select the project ECU first. The other ECU remains locked."));
 }
