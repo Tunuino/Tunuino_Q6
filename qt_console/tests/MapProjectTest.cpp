@@ -33,8 +33,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);QTemporaryDir temp;QS
     auto badTable=tableState;auto rows=badTable["cells"].toArray();rows[0]=QJsonArray{1};badTable["cells"]=rows;const auto before=MapProject::tableState(&table,&rpm);CHECK(!MapProject::tableState(&table,&rpm,badTable,0,300,true,error));CHECK(MapProject::tableState(&table,&rpm)==before);
     // A missing editor item must not become a zero or partially replace a map.
     delete table.takeItem(15,14);
-    const auto incomplete=MapProject::tableState(&table,&rpm);
-    CHECK(!MapProject::tableState(&table,&rpm,incomplete,0,300,true,error));
+    const auto missingCellState=MapProject::tableState(&table,&rpm);
+    CHECK(!MapProject::tableState(&table,&rpm,missingCellState,0,300,true,error));
     CHECK(error.contains("Row 16, column 15"));
     CHECK(!table.item(15,14));
     CHECK(MapProject::tableState(&table,&rpm,before,0,300,true,error));
