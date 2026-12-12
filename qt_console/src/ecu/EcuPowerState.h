@@ -12,13 +12,23 @@ namespace tunuino {
 // Its result is supply status, not permission to communicate over USB.
 class EcuPowerState {
 public:
-    static bool supportedIdentity(const QByteArray &body) {
-        if (body.size()!=32 || quint8(body[0])!=0 || body.mid(1,7)!="TUNUINO"
-            || quint8(body[8])!=1 || quint8(body[9])!=1 || quint8(body[10])!=1
-            || quint8(body[11])!=0 || quint8(body[12])!=7) return false;
+    // Shared by automatic discovery and the standalone USB diagnostic.
+    // A null result means the full identity is supported.
+    static const char *identityError(const QByteArray &body) {
+        if (body.size()!=32) return "Invalid identity length";
+        if (quint8(body[0])!=0) return "ECU rejected identity request";
+        if (body.mid(1,7)!="TUNUINO") return "Unexpected ECU signature";
+        if (quint8(body[8])!=1) return "Unsupported USB protocol";
+        if (quint8(body[9])!=1) return "Expected Proteus board family";
+        if (quint8(body[10])!=1) return "Expected F427 controller";
+        if (quint8(body[11])!=0 || quint8(body[12])!=7)
+            return "Expected Proteus revision 0.7";
         bool nonzero=false, nonff=false;
         for(int i=20;i<32;++i) { nonzero |= quint8(body[i])!=0; nonff |= quint8(body[i])!=255; }
-        return nonzero && nonff;
+        return nonzero && nonff ? nullptr : "Invalid ECU identifier";
+    }
+    static bool supportedIdentity(const QByteArray &body) {
+        return identityError(body)==nullptr;
     }
     void reset() { online_=false; firstPowered_=-1; lastSample_=-1; voltage_=std::numeric_limits<double>::quiet_NaN(); }
     bool update(const QByteArray &response, qint64 nowMs) {
