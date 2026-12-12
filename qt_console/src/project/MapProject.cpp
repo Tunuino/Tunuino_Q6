@@ -62,11 +62,61 @@ bool MapProject::open(const QString &path,QString &error){
 QString MapProject::defaultDirectory(){const auto saved=QSettings().value("maps/directory").toString();if(!saved.isEmpty()&&QDir(saved).exists())return saved;const auto dir=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+"/Tunuino/Maps";QDir().mkpath(dir);return dir;}
 void MapProject::saveAs(){QFileDialog dialog(window_,tr("Save Project"),path_.isEmpty()?defaultDirectory()+"/Untitled.tnproj":path_,tr("Tunuino project (*.tnproj)"));dialog.setAcceptMode(QFileDialog::AcceptSave);dialog.setDefaultSuffix("tnproj");if(dialog.exec()!=QDialog::Accepted)return;QString error;if(!save(dialog.selectedFiles().value(0),error))QMessageBox::warning(window_,tr("Save Project"),error);}
 void MapProject::openDialog(){const auto path=QFileDialog::getOpenFileName(window_,tr("Open Project"),defaultDirectory(),tr("Tunuino project (*.tnproj)"));if(path.isEmpty())return;QString error;if(!open(path,error))QMessageBox::warning(window_,tr("Open Project"),error);}
-QJsonObject MapProject::tableState(QTableWidget *t,QTableWidget *rpm){QJsonArray x,y,rows;for(int i=0;i<16;++i){bool ok;double n=rpm->item(0,i)->text().toDouble(&ok);x.append(ok?QJsonValue(n):QJsonValue());n=t->verticalHeaderItem(i)->text().toDouble(&ok);y.append(ok?QJsonValue(n):QJsonValue());QJsonArray row;for(int j=0;j<16;++j){n=t->item(i,j)->text().toDouble(&ok);row.append(ok?QJsonValue(n):QJsonValue());}rows.append(row);}return {{"rpm",x},{"load",y},{"cells",rows}};}
+namespace {
+bool hasGrid(const QTableWidget *table, const QTableWidget *rpm) {
+    return table && rpm && table->rowCount()==16 && table->columnCount()==16
+        && rpm->rowCount()>=1 && rpm->columnCount()==16;
+}
+QJsonValue editorNumber(const QTableWidgetItem *item) {
+    bool ok=false;
+    const double n=item ? item->text().toDouble(&ok) : 0;
+    return ok && std::isfinite(n) ? QJsonValue(n) : QJsonValue();
+}
+void setGridText(QTableWidget *table,int row,int column,double value) {
+    const auto text=QString::number(value,'g',12);
+    if(auto *item=table->item(row,column)) item->setText(text);
+    else table->setItem(row,column,new QTableWidgetItem(text));
+}
+}
+QJsonObject MapProject::tableState(QTableWidget *t,QTableWidget *rpm){
+    if(!hasGrid(t,rpm)) return {};
+    QJsonArray x,y,rows;
+    for(int i=0;i<16;++i){
+        x.append(editorNumber(rpm->item(0,i)));
+        y.append(editorNumber(t->verticalHeaderItem(i)));
+        QJsonArray row;
+        for(int j=0;j<16;++j) row.append(editorNumber(t->item(i,j)));
+        rows.append(row);
+    }
+    return {{"rpm",x},{"load",y},{"cells",rows}};
+}
 bool MapProject::tableState(QTableWidget *t,QTableWidget *rpm,const QJsonObject &o,double low,double high,bool apply,QString &error){
-    const auto x=o["rpm"].toArray(),y=o["load"].toArray(),rows=o["cells"].toArray();const auto number=[](const QJsonValue &v,double a,double b){return v.isDouble()&&std::isfinite(v.toDouble())&&v.toDouble()>=a&&v.toDouble()<=b;};
-    bool valid=x.size()==16&&y.size()==16&&rows.size()==16;for(int i=0;valid&&i<16;++i){valid=number(x[i],0,20000)&&number(y[i],0,500)&&rows[i].isArray()&&rows[i].toArray().size()==16;for(int j=0;valid&&j<16;++j)valid=number(rows[i].toArray()[j],low,high);}
-    if(!valid){error="Invalid table axes, dimensions or values. Nothing was loaded.";return false;}if(!apply)return true;
-    for(int i=0;i<16;++i){rpm->item(0,i)->setText(QString::number(x[i].toDouble(),'g',12));t->setHorizontalHeaderItem(i,new QTableWidgetItem(QString::number(x[i].toDouble(),'g',12)));t->setVerticalHeaderItem(i,new QTableWidgetItem(QString::number(y[i].toDouble(),'g',12)));for(int j=0;j<16;++j)t->item(i,j)->setText(QString::number(rows[i].toArray()[j].toDouble(),'g',12));}return true;
+    error.clear();
+    const auto x=o["rpm"].toArray(),y=o["load"].toArray(),rows=o["cells"].toArray();
+    const auto number=[](const QJsonValue &v,double a,double b){
+        return v.isDouble() && std::isfinite(v.toDouble()) && v.toDouble()>=a && v.toDouble()<=b;
+    };
+    if(x.size()!=16 || y.size()!=16 || rows.size()!=16 || (apply && !hasGrid(t,rpm))){
+        error="Expected a 16 x 16 table with both axes.";return false;
+    }
+    for(int i=0;i<16;++i){
+        if(!number(x[i],0,20000)){error=QString("RPM column %1: enter 0 to 20000.").arg(i+1);return false;}
+        if(!number(y[i],0,500)){error=QString("Load row %1: enter 0 to 500.").arg(i+1);return false;}
+        const auto row=rows[i].toArray();
+        if(row.size()!=16){error=QString("Row %1 must contain 16 cells.").arg(i+1);return false;}
+        for(int j=0;j<16;++j) if(!number(row[j],low,high)){
+            error=QString("Row %1, column %2: enter a value from %3 to %4.").arg(i+1).arg(j+1).arg(low).arg(high);
+            return false;
+        }
+    }
+    if(!apply)return true;
+    for(int i=0;i<16;++i){
+        setGridText(rpm,0,i,x[i].toDouble());
+        t->setHorizontalHeaderItem(i,new QTableWidgetItem(QString::number(x[i].toDouble(),'g',12)));
+        t->setVerticalHeaderItem(i,new QTableWidgetItem(QString::number(y[i].toDouble(),'g',12)));
+        const auto row=rows[i].toArray();
+        for(int j=0;j<16;++j)setGridText(t,i,j,row[j].toDouble());
+    }
+    return true;
 }
 }
