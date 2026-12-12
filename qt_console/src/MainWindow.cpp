@@ -3513,7 +3513,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connectionBadge->setAutoDefault(false);
     connectionBadge->setObjectName(QStringLiteral("EcuConnectionBadge"));
     menuBar()->setCornerWidget(connectionBadge,Qt::TopLeftCorner);
-    connectionBadge->setMinimumWidth(118);
+    connectionBadge->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
     // Read-only view of the same samples and calibration results as Engine Status.
     auto *diagnostics = new QDialog(this);
     diagnostics->setObjectName("ProteusDiagnostics");
@@ -3564,8 +3564,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         *ecuOnline = online;
         connectionBadge->setText(online ? tr("ONLINE") : tr("OFFLINE"));
         connectionBadge->setStyleSheet(online
-            ? QStringLiteral("color:white;background:#236238;border-radius:4px;padding:4px 12px;")
-            : QStringLiteral("color:#202020;background:#939393;border-radius:4px;padding:4px 12px;"));
+            ? QStringLiteral("color:white;background:#236238;border-radius:4px;padding:4px 22px;")
+            : QStringLiteral("color:#202020;background:#939393;border-radius:4px;padding:4px 22px;"));
         if (!online) {
             sampleAge->invalidate();
             diagReport->setPlainText(uiText("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
@@ -4656,7 +4656,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     navigationLayout->removeWidget(navigationSearch);
     auto *moreModes=new QPushButton("...",modeStrip);
     moreModes->setObjectName("navigationModes");
-    moreModes->setFixedSize(28,22);
+    moreModes->setFixedSize(34,22);
+    moreModes->setStyleSheet("QPushButton{padding:0 10px 0 1px;border:1px solid #444;color:white;background:#181818;}");
     auto *otherViews=new QMenu(moreModes);
     auto *quickView=otherViews->addAction("Quick");
     auto *fullView=otherViews->addAction("Full");
