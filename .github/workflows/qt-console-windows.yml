@@ -42,7 +42,7 @@ jobs:
         run: cmake --build qt_console/build --config Release --parallel 2
       - name: Capture the offline Console layout with isolated settings
         run: |
-          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QPA_PLATFORM = "windows"
           $env:TUNUINO_MENU_STYLE = Join-Path $env:RUNNER_TEMP "console.qss"
           $env:TUNUINO_LAYOUT_PREVIEW = Join-Path $env:RUNNER_TEMP "console.png"
           $source = Get-Content qt_console/src/main.cpp -Raw
