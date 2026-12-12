@@ -40,6 +40,20 @@ jobs:
         run: cmake -S qt_console -B qt_console/build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON "-DTUNUINO_BUILD_VERSION=0.1.3.${{ github.run_number }}"
       - name: Build
         run: cmake --build qt_console/build --config Release --parallel 2
+      - name: Capture the offline Console layout with isolated settings
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:TUNUINO_MENU_STYLE = Join-Path $env:RUNNER_TEMP "console.qss"
+          $env:TUNUINO_LAYOUT_PREVIEW = Join-Path $env:RUNNER_TEMP "console.png"
+          $source = Get-Content qt_console/src/main.cpp -Raw
+          $style = [regex]::Match($source, '(?s)R"QSS\((.*?)\)QSS"').Groups[1].Value
+          Set-Content -Path $env:TUNUINO_MENU_STYLE -Value $style -Encoding utf8
+          & ./qt_console/build/Release/CompleteMapSmoke.exe
+          if ($LASTEXITCODE -ne 0) { throw "Offline layout preview failed" }
+          $png = [Convert]::ToBase64String([IO.File]::ReadAllBytes($env:TUNUINO_LAYOUT_PREVIEW))
+          for ($i=0; $i -lt $png.Length; $i+=2048) {
+            Write-Output ("LAYOUT_PNG " + $png.Substring($i,[Math]::Min(2048,$png.Length-$i)))
+          }
       - name: Unit tests
         run: ctest --test-dir qt_console/build -C Release --output-on-failure
       - name: Smoke test Windows launch (offscreen)
