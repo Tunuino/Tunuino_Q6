@@ -1,3 +1,5 @@
+#include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSpinBox>
 #include "calibration/ProjectEcuSelection.h"
 #include "calibration/IoConfigurationWidget.h"
@@ -475,9 +477,16 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     }
     checkpoint("USB-only runtime connection (simulated transport replies)");
     auto *session=window.findChild<tunuino::SerialSession*>();
-    auto *badge=window.findChild<QLabel*>("EcuConnectionBadge");
+    auto *badge=window.findChild<QPushButton*>("EcuConnectionBadge");
     auto *connectionStatus=window.findChild<QLabel*>("EcuConnectionStatus");
     CHECK(session&&badge&&connectionStatus&&badge->text()=="OFFLINE");
+    auto *usbDetails=window.findChild<QDialog*>("ProteusDiagnostics");
+    auto *usbReport=window.findChild<QPlainTextEdit*>("ProteusReport");
+    CHECK(usbDetails && usbReport && usbReport->isReadOnly());
+    badge->click();
+    CHECK(usbDetails->isVisible());
+    CHECK(usbReport->toPlainText().contains("No live sample"));
+    usbDetails->close();
     QByteArray identity(32,0);identity.replace(1,7,"TUNUINO");
     identity[8]=1;identity[9]=1;identity[10]=1;identity[12]=7;identity[20]=42;
     session->responseReceived(identity);
@@ -485,6 +494,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     QByteArray usbRuntime(101,0);usbRuntime.replace(0,32,identity);usbRuntime[60]=1;
     session->responseReceived(usbRuntime); // ADC unavailable must not block communication.
     CHECK(badge->text()=="ONLINE"&&connectionStatus->text().contains("USB bench"));
+    CHECK(usbReport->toPlainText().contains("ADC unavailable"));
+    CHECK(usbReport->toPlainText().contains("MAP: Unavailable"));
+    CHECK(usbReport->toPlainText().contains("External power not confirmed"));
     usbRuntime[40]=1; // ADC valid, external supply reads zero volts.
     session->responseReceived(usbRuntime);
     CHECK(badge->text()=="ONLINE"&&connectionStatus->text().contains("USB bench"));
@@ -496,6 +508,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(badge->text()=="ONLINE"&&connectionStatus->text().contains("USB bench"));
     session->connectionChanged(false);
     CHECK(badge->text()=="OFFLINE"); // Actual transport loss still disconnects the UI.
+    CHECK(usbReport->toPlainText().contains("No live sample"));
+    CHECK(!usbReport->toPlainText().contains("ECU uptime"));
     checkpoint("all checks complete");
     std::cout<<"Real File/Save Project as from Firing order: full 6-cylinder map round-trip, all three tables, parameters, comment, atomic rejection and complete-project dialog and caption maximize/minimize/close/reopen passed offline\n"<<std::flush;
     std::_Exit(0);
