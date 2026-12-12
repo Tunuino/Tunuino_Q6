@@ -1,3 +1,4 @@
+#include <QListWidget>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -84,6 +85,27 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(!quickAccess->isHidden() && initialTree->isHidden());
     fullMode->click();
     CHECK(!initialTree->isHidden() && !QSettings().value("interface/quickSetup").toBool());
+    auto *pagePins=window.findChild<QListWidget*>("savedPages");
+    auto *pinTab=window.findChild<QPushButton*>("pinMode");
+    auto *togglePage=initialTree->findChild<QAction*>("togglePageShortcut");
+    CHECK(pagePins && pinTab && togglePage && pagePins->count()==0);
+    const auto fuelEntries=initialTree->findItems("Fuel Table",Qt::MatchExactly|Qt::MatchRecursive);
+    CHECK(!fuelEntries.isEmpty());
+    initialTree->setCurrentItem(fuelEntries.first());
+    togglePage->trigger();
+    CHECK(pagePins->count()==1 && pagePins->item(0)->text()=="Fuel Table");
+    CHECK(QSettings().value("interface/proteusPages").toStringList().contains("page/0"));
+    pinTab->click();
+    CHECK(initialTree->isHidden() && quickAccess->isHidden() && pinTab->isChecked());
+    quickSearch->setText("MAP");
+    CHECK(!initialTree->isHidden());
+    quickSearch->clear();
+    CHECK(pinTab->isChecked() && pagePins->count()==1);
+    fullMode->click();
+    initialTree->setCurrentItem(fuelEntries.first());
+    togglePage->trigger();
+    CHECK(pagePins->count()==0);
+    togglePage->trigger();
     quickMode->click();
     CHECK(quickMode->isChecked() && QSettings().value("interface/quickSetup").toBool());
     CHECK(ecuSelection->proteus()&&targetSession->targetAllowed());
@@ -513,11 +535,13 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(choosePt && chooseDe && chooseEn && chooseEn->isChecked());
     choosePt->trigger();
     CHECK(fullMode->text()=="Completa");
+    CHECK(pinTab->text()=="Atalhos" && pagePins->count()==1 && pagePins->item(0)->text()==QString::fromUtf8(u8"Mapa de combust\u00edvel"));
     CHECK(window.menuBar()->actions().first()->text()=="Ficheiro");
     CHECK(QSettings().value("interface/language").toString()=="pt");
     CHECK(usbReport->toPlainText().startsWith("Sem dados."));
     chooseDe->trigger();
     CHECK(quickMode->text()=="Schnell");
+    CHECK(pinTab->text()=="Favoriten" && pagePins->count()==1 && pagePins->item(0)->text()=="Kraftstoffkennfeld");
     CHECK(window.menuBar()->actions().first()->text()=="Datei");
     CHECK(QSettings().value("interface/language").toString()=="de");
     CHECK(usbReport->toPlainText().startsWith("Keine Daten."));
