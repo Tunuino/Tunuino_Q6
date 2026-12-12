@@ -1,3 +1,5 @@
+#include <QTreeWidgetItemIterator>
+#include <QListWidget>
 #include <QScrollArea>
 #include <QStyledItemDelegate>
 #include <QActionGroup>
@@ -424,6 +426,12 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Shortcuts",{QString::fromUtf8(u8"Atalhos"),QString::fromUtf8(u8"Favoriten")}},
+        {"Real time",{QString::fromUtf8(u8"Tempo real"),QString::fromUtf8(u8"Live-Daten")}},
+        {"Logger",{QString::fromUtf8(u8"Registo"),QString::fromUtf8(u8"Log")}},
+        {"Add shortcut",{QString::fromUtf8(u8"Adicionar aos atalhos"),QString::fromUtf8(u8"Zu Favoriten hinzuf\u00fcgen")}},
+        {"Remove shortcut",{QString::fromUtf8(u8"Remover dos atalhos"),QString::fromUtf8(u8"Aus Favoriten entfernen")}},
+        {"Right-click a page in Full or press Ctrl+D to add a shortcut.",{QString::fromUtf8(u8"Na vista Completa, clique com o bot\u00e3o direito numa p\u00e1gina ou prima Ctrl+D para criar um atalho."),QString::fromUtf8(u8"Unter Alle eine Seite mit der rechten Maustaste anklicken oder Strg+D dr\u00fccken.")}},
         {"Quick",{QString::fromUtf8(u8"R\u00e1pida"),QString::fromUtf8(u8"Schnell")}},
         {"Full",{QString::fromUtf8(u8"Completa"),QString::fromUtf8(u8"Alle")}},
         {"1  Connection",{QString::fromUtf8(u8"1  Liga\u00e7\u00e3o"),QString::fromUtf8(u8"1  Verbindung")}},
@@ -833,7 +841,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     parameterItem(logCategory,tr("Text Log"),"analysis.text");
     parameterItem(logCategory,tr("Scatter Plot"),"analysis.scatter");
     auto engineStatusDockRef = QSharedPointer<QPointer<QDockWidget>>::create();
-    connect(navigationTree, &QTreeWidget::itemClicked, tabs, [tabs, workspace, openSettingsPage, fuelGraphWindow, ignitionGraphWindow, engineStatusDockRef, mapWindows, afrGraphWindowRef, openTuneDisplay, toolNavigation, parameterNavigation](QTreeWidgetItem *item, int) {
+    const auto openNavigationPage=[tabs, workspace, openSettingsPage, fuelGraphWindow, ignitionGraphWindow, engineStatusDockRef, mapWindows, afrGraphWindowRef, openTuneDisplay, toolNavigation, parameterNavigation](QTreeWidgetItem *item, int) {
         if(!item->data(0,Qt::UserRole).isValid()){item->setExpanded(!item->isExpanded());return;}
         const int index = item->data(0, Qt::UserRole).toInt();
         if(item->data(0,Qt::UserRole+1).isValid()){if(*parameterNavigation)(*parameterNavigation)(item->data(0,Qt::UserRole+1).toString());}
@@ -857,7 +865,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             openSettingsPage(index);
         }
         else if (!item->parent()) item->setExpanded(!item->isExpanded());
-    });
+    };
+    connect(navigationTree,&QTreeWidget::itemClicked,tabs,openNavigationPage);
     connect(navigationSearch, &QLineEdit::textChanged, navigationTree, [navigationTree,consoleWords](const QString &query) {
         const QString term = query.trimmed();
         std::function<bool(QTreeWidgetItem*,bool)> filter=[&](QTreeWidgetItem *item,bool inherited){const bool own=inherited||term.isEmpty()||consoleWords->matches(item->text(0),term);bool match=own;for(int i=0;i<item->childCount();++i)match=filter(item->child(i),own)||match;item->setHidden(!match);if(!term.isEmpty()&&match)item->setExpanded(true);return match;};
@@ -4638,7 +4647,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *fullMode=new QPushButton(modeStrip);
     quickMode->setObjectName("quickMode");
     fullMode->setObjectName("fullMode");
-    for(auto *button:{quickMode,fullMode}){
+    auto *pinMode=new QPushButton(modeStrip);
+    pinMode->setObjectName("pinMode");
+    for(auto *button:{quickMode,fullMode,pinMode}){
         button->setCheckable(true);
         button->setAutoExclusive(true);
         button->setStyleSheet("QPushButton{padding:5px 2px;background:#34383e;border:0;border-bottom:2px solid #494e55;}"
@@ -4715,27 +4726,138 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             quickSensors[i]->setToolTip(uiText(sensorTitles[i])+" | "+(reading==QString::fromUtf8(u8"\u2014")?uiText("Unavailable"):reading));
         }
     };
+    auto *shortcutPanel=new QWidget(navigationPanel);
+    shortcutPanel->setObjectName("shortcutPanel");
+    auto *shortcutLayout=new QVBoxLayout(shortcutPanel);
+    shortcutLayout->setContentsMargins(0,0,0,0);
+    auto *shortcutHint=new QLabel(shortcutPanel);
+    shortcutHint->setWordWrap(true);
+    shortcutHint->setStyleSheet("padding:8px;color:#c0cbd5;");
+    auto *savedPages=new QListWidget(shortcutPanel);
+    savedPages->setObjectName("savedPages");
+    savedPages->setStyleSheet("QListWidget{border:0;} QListWidget::item{padding:7px 3px;border-bottom:1px solid #44484c;} QListWidget::item:hover{background:#304458;}");
+    savedPages->setContextMenuPolicy(Qt::CustomContextMenu);
+    shortcutLayout->addWidget(shortcutHint);
+    shortcutLayout->addWidget(savedPages,1);
+    navigationLayout->addWidget(shortcutPanel,1);
+    auto *liveStrip=new QWidget(navigationPanel);
+    auto *liveActions=new QHBoxLayout(liveStrip);
+    liveActions->setContentsMargins(0,2,0,0);
+    auto *livePage=new QPushButton(liveStrip);
+    auto *logPage=new QPushButton(liveStrip);
+    for(auto *b:{livePage,logPage}){
+        b->setStyleSheet("QPushButton{padding:5px 2px;background:#35404a;border:1px solid #53687a;}QPushButton:hover{background:#405971;}");
+        liveActions->addWidget(b,1);
+    }
+    navigationLayout->addWidget(liveStrip);
+    connect(livePage,&QPushButton::clicked,this,showDiagnostics);
+    connect(logPage,&QPushButton::clicked,graphLogAction,&QAction::trigger);
+    // Persist existing page keys, never translated titles or editor values.
+    const auto pageKey=[](QTreeWidgetItem *item)->QString{
+        if(!item || !item->parent() || item->childCount() || !item->data(0,Qt::UserRole).isValid())return {};
+        const auto key=item->data(0,Qt::UserRole+1).toString();
+        if(key=="io.uaefi.pinout" || item->data(0,Qt::UserRole+2).toString()=="UAefi")return {};
+        return key.isEmpty()?QString("page/%1").arg(item->data(0,Qt::UserRole).toInt()):key;
+    };
+    const auto findPage=[=](const QString &key)->QTreeWidgetItem*{
+        if(key.isEmpty())return nullptr;
+        for(QTreeWidgetItemIterator it(navigationTree);*it;++it)
+            if(pageKey(*it)==key)return *it;
+        return nullptr;
+    };
+    const auto shortcutKey=QStringLiteral("interface/proteusPages");
+    auto pins=QSharedPointer<QStringList>::create(QSettings().value(shortcutKey).toStringList());
+    pins->removeDuplicates();
+    const auto renderPins=[=]{
+        savedPages->clear();
+        for(const auto &key:*pins){
+            auto *page=findPage(key);
+            if(!page)continue;
+            auto *entry=new QListWidgetItem(page->icon(),uiText(page->text(0)),savedPages);
+            entry->setData(Qt::UserRole,key);
+            entry->setToolTip(uiText(page->parent()->text(0))+" / "+entry->text());
+        }
+        shortcutHint->setVisible(!savedPages->count());
+    };
+    const auto togglePin=[=](const QString &key){
+        if(!ecuSelection->proteus() || !findPage(key))return;
+        if(!pins->removeAll(key))pins->append(key);
+        QSettings().setValue(shortcutKey,*pins);
+        renderPins();
+    };
+    auto *pinAction=new QAction(navigationTree);
+    pinAction->setObjectName("togglePageShortcut");
+    pinAction->setShortcut(QKeySequence("Ctrl+D"));
+    pinAction->setShortcutContext(Qt::WidgetShortcut);
+    navigationTree->addAction(pinAction);
+    connect(pinAction,&QAction::triggered,this,[=]{
+        auto *item=navigationTree->currentItem();
+        if(item && !item->isDisabled())togglePin(pageKey(item));
+    });
+    const auto pinMenu=[=](QWidget *view,const QPoint &pos,const QString &key){
+        if(!ecuSelection->proteus() || key.isEmpty())return;
+        QMenu menu(view);
+        auto *action=menu.addAction(uiText(pins->contains(key)?"Remove shortcut":"Add shortcut"));
+        if(menu.exec(view->mapToGlobal(pos))==action)togglePin(key);
+    };
+    navigationTree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(navigationTree,&QTreeWidget::customContextMenuRequested,this,[=](const QPoint &pos){
+        auto *page=navigationTree->itemAt(pos);
+        if(page && !page->isDisabled())pinMenu(navigationTree->viewport(),pos,pageKey(page));
+    });
+    connect(savedPages,&QListWidget::customContextMenuRequested,this,[=](const QPoint &pos){
+        if(auto *entry=savedPages->itemAt(pos))pinMenu(savedPages->viewport(),pos,entry->data(Qt::UserRole).toString());
+    });
+    const auto usePin=[=](QListWidgetItem *entry){
+        if(!entry || !ecuSelection->proteus())return;
+        auto *page=findPage(entry->data(Qt::UserRole).toString());
+        if(page && !page->isDisabled())openNavigationPage(page,0);
+    };
+    connect(savedPages,&QListWidget::itemClicked,this,usePin);
+    auto *openPin=new QAction(savedPages);
+    openPin->setShortcut(QKeySequence(Qt::Key_Return));
+    openPin->setShortcutContext(Qt::WidgetShortcut);
+    savedPages->addAction(openPin);
+    connect(openPin,&QAction::triggered,this,[=]{usePin(savedPages->currentItem());});
+    auto useShortcuts=QSharedPointer<bool>::create(QSettings().value("interface/showShortcuts",false).toBool());
     auto preferQuick=QSharedPointer<bool>::create(QSettings().value("interface/quickSetup",true).toBool());
     const auto updateNavMode=[=]{
         const bool proteus=ecuSelection->proteus();
-        const bool quick=proteus && *preferQuick && navigationSearch->text().trimmed().isEmpty();
+        const bool pinned=proteus && *useShortcuts && navigationSearch->text().trimmed().isEmpty();
+        const bool quick=!pinned && proteus && *preferQuick && navigationSearch->text().trimmed().isEmpty();
         modeStrip->setVisible(proteus);
-        (quick?quickMode:fullMode)->setChecked(true);
-        navigationTree->setVisible(!quick);
+        (pinned?pinMode:quick?quickMode:fullMode)->setChecked(true);
+        shortcutPanel->setVisible(pinned);
+        liveStrip->setVisible(proteus);
+        navigationTree->setVisible(!quick && !pinned);
         quickScroll->setVisible(quick);
         refreshQuickValues();
     };
     const auto chooseMode=[=](bool quick){
+        *useShortcuts=false;
+        QSettings().setValue("interface/showShortcuts",false);
         *preferQuick=quick;
         QSettings().setValue("interface/quickSetup",quick);
         if(quick)navigationSearch->clear();
         updateNavMode();
     };
+    connect(pinMode,&QPushButton::clicked,this,[=]{
+        *useShortcuts=true;
+        QSettings().setValue("interface/showShortcuts",true);
+        navigationSearch->clear();
+        renderPins();
+        updateNavMode();
+    });
     connect(quickMode,&QPushButton::clicked,this,[=]{chooseMode(true);});
     connect(fullMode,&QPushButton::clicked,this,[=]{chooseMode(false);});
     connect(navigationSearch,&QLineEdit::textChanged,this,updateNavMode);
     connect(diagTimer,&QTimer::timeout,this,refreshQuickValues);
     const auto translateQuick=[=]{
+        pinMode->setText(uiText("Shortcuts"));
+        shortcutHint->setText(uiText("Right-click a page in Full or press Ctrl+D to add a shortcut."));
+        livePage->setText(uiText("Real time"));
+        logPage->setText(uiText("Logger"));
+        renderPins();
         quickMode->setText(uiText("Quick"));
         fullMode->setText(uiText("Full"));
         for(auto *label:quickBody->findChildren<QLabel*>())
