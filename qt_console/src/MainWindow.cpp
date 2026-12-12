@@ -1,3 +1,4 @@
+#include <QGridLayout>
 #include <QTreeWidgetItemIterator>
 #include <QListWidget>
 #include <QScrollArea>
@@ -747,6 +748,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     navigationTree->setMinimumWidth(200);
     navigationTree->setUniformRowHeights(true);
     navigationLayout->addWidget(navigationTree, 1);
+    auto *navTitle=new QWidget(navigationDock);
+    navTitle->setFixedHeight(1);
+    navigationDock->setTitleBarWidget(navTitle);
     navigationDock->setMinimumWidth(242);
     navigationDock->setStyleSheet("QDockWidget::title{background:#050505;color:#e8e8e8;padding:2px;border:0;}");
     navigationDock->setWidget(navigationPanel);
@@ -3508,7 +3512,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connectionBadge->setFlat(true);
     connectionBadge->setAutoDefault(false);
     connectionBadge->setObjectName(QStringLiteral("EcuConnectionBadge"));
-    statusBar()->addPermanentWidget(connectionBadge);
+    menuBar()->setCornerWidget(connectionBadge,Qt::TopLeftCorner);
+    connectionBadge->setMinimumWidth(118);
     // Read-only view of the same samples and calibration results as Engine Status.
     auto *diagnostics = new QDialog(this);
     diagnostics->setObjectName("ProteusDiagnostics");
@@ -3534,6 +3539,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         QApplication::clipboard()->setText(diagTitle->text()+"\n"+diagReport->toPlainText());
     });
     auto sampleAge = QSharedPointer<QElapsedTimer>::create();
+    auto runtimeFlags=QSharedPointer<QStringList>::create();
     auto *diagTimer = new QTimer(diagnostics);
     diagTimer->setInterval(500);
     const auto refreshDiagTitle = [=]{
@@ -3558,8 +3564,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         *ecuOnline = online;
         connectionBadge->setText(online ? tr("ONLINE") : tr("OFFLINE"));
         connectionBadge->setStyleSheet(online
-            ? QStringLiteral("color: #76d58a; font-weight: bold; padding: 4px 12px;")
-            : QStringLiteral("color: #aaaaaa; font-weight: bold; padding: 4px 12px;"));
+            ? QStringLiteral("color:white;background:#236238;border-radius:4px;padding:4px 12px;")
+            : QStringLiteral("color:#202020;background:#939393;border-radius:4px;padding:4px 12px;"));
         if (!online) {
             sampleAge->invalidate();
             diagReport->setPlainText(uiText("No live sample. Select Proteus and connect the ECU over USB. Measurements are cleared when communication stops."));
@@ -4238,43 +4244,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         QMessageBox::information(this, tr("Firmware / DFU"),
             tr("Enter USB DFU bootloader mode, select a verified firmware image and detect the device. Flash and verify programs the selected image and verifies it by reading it back."));
     });
-    auto *mainToolbar=addToolBar(tr("Main toolbar"));
-    mainToolbar->setObjectName("MainToolbar");
-    mainToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    mainToolbar->setIconSize(QSize(24,24));
-    mainToolbar->setMovable(false);
-    mainToolbar->setStyleSheet("QToolBar{background:#050505;border:0;spacing:2px;padding:2px;}QToolButton{background:transparent;border:1px solid transparent;padding:2px;}QToolButton:hover{background:#9e1318;border-color:#d84545;}QToolButton:pressed{background:#780d10;}QToolBar::separator{background:#b0b3a8;width:1px;margin:2px 4px;}");
-    const auto shortcut=[=](QAction *action,tunuino::ShortcutGlyph glyph){
-        if(!action)return;
-        action->setIcon(tunuino::shortcutIcon(glyph));
-        mainToolbar->addAction(action);
-        if(auto *button=mainToolbar->widgetForAction(action))button->setAccessibleName(action->text());
-    };
-    const auto toolShortcut=[=](const QString &name,tunuino::ShortcutGlyph glyph){
-        for(auto *action:toolsMenu->actions())if(action->text()==name){shortcut(action,glyph);return;}
-    };
-    using Glyph=tunuino::ShortcutGlyph;
-    shortcut(writeActiveMap,Glyph::Write);
-    shortcut(openProject,Glyph::Open);
-    shortcut(saveProject,Glyph::Save);
-    mainToolbar->addSeparator();
-    shortcut(findChild<QAction*>("desktopRestore"),Glyph::RestoreDesktop);
-    shortcut(findChild<QAction*>("desktopStore"),Glyph::StoreDesktop);
-    mainToolbar->addSeparator();
-    toolShortcut(tr("Test outputs"),Glyph::Test);
-    toolShortcut(tr("Show assigned outputs"),Glyph::Outputs);
-    toolShortcut(tr("Show assigned inputs"),Glyph::Inputs);
-    toolShortcut(tr("Customize keys"),Glyph::Keyboard);
-    toolShortcut(tr("Navigation sections..."),Glyph::Strategies);
-    toolShortcut(tr("Logbook"),Glyph::Logbook);
-    toolShortcut(tr("Autotune"),Glyph::Autotune);
-    mainToolbar->addSeparator();
-    toolShortcut(tr("General options"),Glyph::Options);
-    mainToolbar->addSeparator();
-    toolShortcut(tr("Scope"),Glyph::Scope);
-    toolShortcut(tr("Graph Log"),Glyph::Graph);
-    toolShortcut(tr("Tune Display"),Glyph::Tune);
-    const auto applyOptions=[=]{mainToolbar->setVisible(tunuino::enabledOption("toolbar",true));resizeDocks({navigationDock},{tunuino::option("panelSize",297)},Qt::Horizontal);for(auto *grid:{maps,ignitionMap,afrMap}){grid->itemChanged(grid->item(0,0));QResizeEvent resize(grid->size(),grid->size());QApplication::sendEvent(grid,&resize);grid->viewport()->update();}fuelSurface->update();ignitionSurface->update();afrSurface->update();tuneDisplay->update();for(auto *widget:findChildren<QWidget*>())widget->update();};
+    // Commands remain in their menus; no legacy icon toolbar is constructed or restored.
+    const auto applyOptions=[=]{resizeDocks({navigationDock},{tunuino::option("panelSize",297)},Qt::Horizontal);for(auto *grid:{maps,ignitionMap,afrMap}){grid->itemChanged(grid->item(0,0));QResizeEvent resize(grid->size(),grid->size());QApplication::sendEvent(grid,&resize);grid->viewport()->update();}fuelSurface->update();ignitionSurface->update();afrSurface->update();tuneDisplay->update();for(auto *widget:findChildren<QWidget*>())widget->update();};
     tools->optionsChanged=applyOptions;applyOptions();desktopController->identitySupplier=[=]{auto state=tools->snapshot?tools->snapshot():tunuino::ToolSnapshot{};return state.valid()?state.identity.mid(20,12):QByteArray{};};
     tunuino::AutoConnection::Hooks autoConnectionHooks;
     autoConnectionHooks.ports = [] {
@@ -4605,6 +4576,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             if (!transfer->page) updateWriteAvailability();
             const quint8 flags = quint8(data[1 + 39]);
             const quint32 uptimeSeconds = u32(1 + 32);
+            *runtimeFlags=QStringList{(flags&1)?QStringLiteral("OK"):uiText("Unavailable"),
+                (flags&8)?uiText("synchronised"):uiText("not synchronised"),QString::number(triggerErrors)};
             sampleAge->start();
             QStringList channelNames{uiText("RPM"),uiText("TPS"),uiText("MAP"),uiText("Lambda"),uiText("CLT"),uiText("IAT"),uiText("Battery")};
             QStringList report{connectionStatus_->toolTip(),
@@ -4678,7 +4651,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                               "QPushButton:checked{background:#241212;border:1px solid #ce2929;color:white;}");
         modeLayout->addWidget(button);
     }
+    modeLayout->addStretch();
     navigationLayout->insertWidget(0,modeStrip);
+    navigationLayout->removeWidget(navigationSearch);
+    auto *moreModes=new QPushButton("...",modeStrip);
+    moreModes->setObjectName("navigationModes");
+    moreModes->setFixedSize(28,22);
+    auto *otherViews=new QMenu(moreModes);
+    auto *quickView=otherViews->addAction("Quick");
+    auto *fullView=otherViews->addAction("Full");
+    connect(quickView,&QAction::triggered,quickMode,&QPushButton::click);
+    connect(fullView,&QAction::triggered,fullMode,&QPushButton::click);
+    moreModes->setMenu(otherViews);modeLayout->addWidget(moreModes);
+    quickMode->hide();fullMode->hide();
     auto *quickScroll=new QScrollArea(navigationPanel);
     quickScroll->setObjectName("quickSetup");
     quickScroll->setFrameShape(QFrame::NoFrame);
@@ -4762,18 +4747,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     shortcutLayout->addWidget(shortcutHint);
     shortcutLayout->addWidget(savedPages,1);
     navigationLayout->addWidget(shortcutPanel,1);
-    auto *liveStrip=new QWidget(navigationPanel);
-    auto *liveActions=new QHBoxLayout(liveStrip);
-    liveActions->setContentsMargins(0,2,0,0);
-    auto *livePage=new QPushButton(liveStrip);
-    auto *logPage=new QPushButton(liveStrip);
-    for(auto *b:{livePage,logPage}){
-        b->setStyleSheet("QPushButton{padding:5px 2px;background:#191919;border:1px solid #9a2020;}QPushButton:hover{background:#571417;}");
-        liveActions->addWidget(b,1);
-    }
-    navigationLayout->addWidget(liveStrip);
-    connect(livePage,&QPushButton::clicked,this,showDiagnostics);
-    connect(logPage,&QPushButton::clicked,graphLogAction,&QAction::trigger);
     // Persist existing page keys, never translated titles or editor values.
     const auto pageKey=[](QTreeWidgetItem *item)->QString{
         if(!item || !item->parent() || item->childCount() || !item->data(0,Qt::UserRole).isValid())return {};
@@ -4854,6 +4827,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         "QTreeWidget::item{padding:0 2px;min-height:18px;} QTreeWidget::item:hover{background:#402020;}"
         "QTreeWidget::item:selected{background:#920d12;color:white;} QTreeWidget::item:disabled{color:#969696;}");
     navigationLayout->addWidget(tuneTree,1);
+    navigationLayout->addWidget(navigationSearch);
     const auto section=[=](const QString &name){
         auto *root=new QTreeWidgetItem(tuneTree,QStringList{name});
         auto font=root->font(0);font.setBold(true);root->setFont(0,font);
@@ -4873,6 +4847,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
     };
     auto *tuneStart=section("Start");
+    tuneTree->setCurrentItem(tuneStart);
     auto *setupRoot=section("Configuration");
     addPageLink(setupRoot,findPage("io.configuration"));
     addGroup(setupRoot,engineCategory);
@@ -4935,6 +4910,23 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(tuneEnter,&QAction::triggered,this,[=]{launchTunePage(tuneTree->currentItem(),0);});
 
     // Keep live data visible while editing a page. Use only validated Console readings.
+    auto *startInfo=new QLabel(workspace->viewport());
+    startInfo->setObjectName("StartInfo");
+    startInfo->setStyleSheet("background:black;color:#ededed;font:9pt 'Segoe UI';padding:8px;");
+    startInfo->setAttribute(Qt::WA_TransparentForMouseEvents);
+    startInfo->move(8,10);
+    const auto refreshStart=[=]{
+        const bool pt=consoleWords->code=="pt", de=consoleWords->code=="de";
+        const QString board=ecuSelection->selected();
+        const QString instruction=pt?"Selecione a ECU no topo e clique em Aplicar.":de?"ECU oben auswaehlen und Uebernehmen anklicken.":"Select the ECU above and click Apply.";
+        startInfo->setText(QString("Tunuino Console   %1\n%2   %3\n\n%4").arg(QCoreApplication::applicationVersion(),
+            uiText("ECU setup"),board.isEmpty()?QStringLiteral("-"):board,board.isEmpty()?instruction:uiText(connectionStatus_->text())));
+        startInfo->adjustSize();
+        startInfo->lower();
+        startInfo->setVisible(!workspace->activeSubWindow());
+    };
+    connect(diagTimer,&QTimer::timeout,this,refreshStart);
+    refreshStart();
     auto *stripDock=new QDockWidget("Live",this);
     stripDock->setObjectName("LiveSummaryDock");
     auto *stripTitle=new QWidget(stripDock);
@@ -4961,7 +4953,69 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         stripLayout->addLayout(column,1);
         summaryValues.append(value);
     }
-    stripDock->setWidget(stripBody);
+    // A compact data panel above the live instruments, using the existing session only.
+    auto *lowerPanel=new QWidget(stripDock);
+    lowerPanel->setObjectName("TelemetryShelf");
+    auto *lowerLayout=new QVBoxLayout(lowerPanel);
+    lowerLayout->setSpacing(2);
+    lowerLayout->setContentsMargins(5,0,5,0);
+    auto *liveStrip=new QWidget(lowerPanel);
+    auto *liveActions=new QHBoxLayout(liveStrip);
+    liveActions->setSpacing(2);liveActions->setContentsMargins(0,0,0,0);
+    auto *logPage=new QPushButton(liveStrip);
+    auto *livePage=new QPushButton(liveStrip);
+    auto *pinPage=new QPushButton(liveStrip);
+    auto *dataFilter=new QLineEdit(liveStrip);
+    dataFilter->setObjectName("channelFilter");
+    dataFilter->setClearButtonEnabled(true);
+    dataFilter->setFixedWidth(152);
+    dataFilter->setStyleSheet("background:#333;color:white;padding:2px;border:1px solid #555;");
+    for(auto *b:{logPage,livePage,pinPage}){
+        b->setStyleSheet("QPushButton{font-size:8pt;padding:2px 8px;background:#1a1a1a;border:1px solid #373737;}"
+                         "QPushButton:hover,QPushButton:checked{border:1px solid #b42121;color:white;}");
+        liveActions->addWidget(b);
+    }
+    livePage->setCheckable(true);livePage->setChecked(true);
+    liveActions->addSpacing(8);liveActions->addWidget(dataFilter);liveActions->addStretch();
+    auto *gridHost=new QWidget(lowerPanel);
+    gridHost->setObjectName("TelemetryGrid");
+    gridHost->setStyleSheet("#TelemetryGrid{background:#181818;border:1px solid #ae1717;border-radius:4px;}"
+        "QLabel{background:transparent;color:#eee;font-size:9pt;}");
+    auto *dataGrid=new QGridLayout(gridHost);
+    dataGrid->setContentsMargins(9,4,9,5);dataGrid->setHorizontalSpacing(14);dataGrid->setVerticalSpacing(1);
+    const QStringList columnTitles{"Engine","Inputs","ECU","Diagnostics"};
+    const QStringList metrics{"RPM","MAP","Lambda","TPS","CLT","IAT","Battery","Firmware","USB","ADC","Trigger","Errors"};
+    QList<QLabel*> dataCells;
+    for(int col=0;col<4;++col){
+        auto *caption=new QLabel(columnTitles[col],gridHost);
+        caption->setStyleSheet("color:#ffe445;font-weight:bold;");
+        dataGrid->addWidget(caption,0,col);dataGrid->setColumnStretch(col,1);
+        for(int row=0;row<3;++row){
+            auto *cell=new QLabel(gridHost);
+            cell->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+            dataCells.append(cell);dataGrid->addWidget(cell,row+1,col);
+        }
+    }
+    lowerLayout->addWidget(liveStrip);
+    lowerLayout->addWidget(gridHost);
+    auto *desktopBar=findChild<QTabBar*>("desktopTabs");
+    if(desktopBar){
+        desktopBar->setParent(lowerPanel);
+        desktopBar->show();
+        desktopBar->setStyleSheet("QTabBar{background:black;}QTabBar::tab{background:#181818;color:white;padding:2px 10px;border:1px solid #333;}"
+                                  "QTabBar::tab:selected{border:1px solid #bb2222;background:#201414;}");
+        auto *desktopRow=new QHBoxLayout;
+        desktopRow->addWidget(desktopBar);desktopRow->addStretch();
+        lowerLayout->addLayout(desktopRow);
+    }
+    lowerLayout->addWidget(stripBody);
+    stripDock->setWidget(lowerPanel);
+    connect(logPage,&QPushButton::clicked,graphLogAction,&QAction::trigger);
+    connect(pinPage,&QPushButton::clicked,pinMode,&QPushButton::click);
+    connect(livePage,&QPushButton::toggled,gridHost,&QWidget::setVisible);
+    connect(livePage,&QPushButton::toggled,dataFilter,&QWidget::setVisible);
+
+
     addDockWidget(Qt::BottomDockWidgetArea,stripDock);
     windowMenu->addAction(stripDock->toggleViewAction());
     stripDock->toggleViewAction()->setEnabled(true);
@@ -4976,6 +5030,29 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
     };
     connect(diagTimer,&QTimer::timeout,this,refreshSummary);
+    const auto updateShelf=[=]{
+        const bool fresh=ecuSelection->proteus() && *ecuOnline && sampleAge->isValid() && sampleAge->elapsed()<3000;
+        const QString dash=QString::fromUtf8(u8"\u2014");
+        const int order[]={0,2,3,1,4,5,6};
+        for(int i=0;i<metrics.size();++i){
+            QString value=dash;
+            if(fresh && i<7)value=liveReadings->at(order[i])->text();
+            if(fresh && i==7 && ecuIdentity->size()==32)
+                value=QString("%1.%2.%3").arg(quint8(ecuIdentity->at(13))).arg(quint8(ecuIdentity->at(14))).arg(quint8(ecuIdentity->at(15)));
+            if(i==8)value=connectionBadge->text();
+            if(fresh && i>=9)value=runtimeFlags->value(i-9,dash);
+            if(value=="Unavailable" || value=="No telemetry")value=dash;
+            auto *cell=dataCells[i];
+            const auto title=uiText(metrics[i]);
+            const auto query=dataFilter->text().trimmed();
+            cell->setText(title+"    "+value);
+            cell->setToolTip(cell->text());
+            cell->setVisible(title.contains(query,Qt::CaseInsensitive)||metrics[i].contains(query,Qt::CaseInsensitive));
+        }
+    };
+    connect(diagTimer,&QTimer::timeout,this,updateShelf);
+    connect(dataFilter,&QLineEdit::textChanged,this,updateShelf);
+    updateShelf();
     auto tuningPreferred=QSharedPointer<bool>::create(QSettings().value("interface/tuningIndex",true).toBool());
     auto useShortcuts=QSharedPointer<bool>::create(QSettings().value("interface/showShortcuts",false).toBool());
     auto preferQuick=QSharedPointer<bool>::create(QSettings().value("interface/quickSetup",true).toBool());
@@ -4990,7 +5067,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         tuneAvailability();
         (tuning?tuneMode:pinned?pinMode:quick?quickMode:fullMode)->setChecked(true);
         shortcutPanel->setVisible(pinned);
-        liveStrip->setVisible(proteus);
+        logPage->setEnabled(proteus);pinPage->setEnabled(proteus);
         navigationTree->setVisible(!tuning && !quick && !pinned);
         quickScroll->setVisible(quick);
         refreshQuickValues();
@@ -5026,6 +5103,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(navigationSearch,&QLineEdit::textChanged,this,updateNavMode);
     connect(diagTimer,&QTimer::timeout,this,refreshQuickValues);
     const auto translateQuick=[=]{
+        pinPage->setText(uiText("Shortcuts"));
+        quickView->setText(uiText("Quick"));
+        fullView->setText(uiText("Full"));
+        dataFilter->setPlaceholderText(consoleWords->code=="pt"?"Procurar valor":consoleWords->code=="de"?"Wert suchen":"Search value");
         tuneMode->setText(uiText("ECU Tuning"));
         tuneTree->viewport()->update();
         tuneTree->doItemsLayout();
