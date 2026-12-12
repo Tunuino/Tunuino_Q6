@@ -4009,7 +4009,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             powerState->reset();
             ecuIdentity->clear();
         }
-        if (!connected) { *autoSync = false; liveTimer->stop(); transfer->page = 0; *identityVerified = false; *validationPending = false; validationAction->setEnabled(false); fuelRead->setEnabled(false); ignitionRead->setEnabled(false); if (tpsReadButton) tpsReadButton->setEnabled(false); connectionStatus_->setText(tr("Offline | Waiting for ECU")); updateWriteAvailability(); }
+        if (!connected) { connectionStatus_->setToolTip(QString()); *autoSync = false; liveTimer->stop(); transfer->page = 0; *identityVerified = false; *validationPending = false; validationAction->setEnabled(false); fuelRead->setEnabled(false); ignitionRead->setEnabled(false); if (tpsReadButton) tpsReadButton->setEnabled(false); connectionStatus_->setText(tr("Offline | Waiting for ECU")); updateWriteAvailability(); }
     });
     connect(session, &tunuino::SerialSession::exchangeFailed, this, [=](const QString &error) {
         writer->transportFailed(error);
@@ -4209,6 +4209,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             // sensor setup; actuator tests retain their own power checks.
             const QString connectedText = powered ? tr("Online | ECU connected")
                 : tr("Online | USB bench connection; external ECU power not confirmed");
+            if (!wasOnline && ecuIdentity->size()==32) {
+                connectionStatus_->setToolTip(tr("Proteus F427 v0.7 | Firmware %1.%2.%3 | USB protocol %4")
+                    .arg(quint8(ecuIdentity->at(13))).arg(quint8(ecuIdentity->at(14)))
+                    .arg(quint8(ecuIdentity->at(15))).arg(quint8(ecuIdentity->at(8))));
+            }
             if (!wasOnline) {
                 setConnectionIndicator(true);
                 validationAction->setEnabled(true);
@@ -4303,9 +4308,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                 .arg(triggerErrors));
             return;
         }
-        if (!tunuino::EcuPowerState::supportedIdentity(data)) {
+        if (const auto reason = tunuino::EcuPowerState::identityError(data)) {
             session->close();
-            connectionStatus_->setText(tr("Offline | Waiting for a supported Tunuino ECU"));
+            connectionStatus_->setText(tr("Offline | %1").arg(QString::fromLatin1(reason)));
             return;
         }
         *ecuIdentity = data;
