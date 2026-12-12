@@ -31,6 +31,26 @@ int main(int argc,char **argv){QApplication app(argc,argv);QTemporaryDir temp;QS
     MapProject project(nullptr);bool can=true;project.canUse=[&]{return can;};project.capture=[&](QString &){return data;};int applications=0;project.apply=[&](const QJsonObject &value,QString &){++applications;CHECK(value==data);return true;};const auto path=temp.path()+"/whole.tnproj";CHECK(project.save(path,error));CHECK(project.open(path,error)&&applications==1);can=false;CHECK(!project.open(path,error)&&!project.save(path,error)&&applications==1);can=true;
     QFile file(path);CHECK(file.open(QIODevice::ReadOnly));CHECK(file.readAll()==bytes);file.close();CHECK(!project.save(temp.path()+"/absent/map.tnproj",error));CHECK(project.open(path,error));
     auto badTable=tableState;auto rows=badTable["cells"].toArray();rows[0]=QJsonArray{1};badTable["cells"]=rows;const auto before=MapProject::tableState(&table,&rpm);CHECK(!MapProject::tableState(&table,&rpm,badTable,0,300,true,error));CHECK(MapProject::tableState(&table,&rpm)==before);
+    // A missing editor item must not become a zero or partially replace a map.
+    delete table.takeItem(15,14);
+    const auto incomplete=MapProject::tableState(&table,&rpm);
+    CHECK(!MapProject::tableState(&table,&rpm,incomplete,0,300,true,error));
+    CHECK(error.contains("Row 16, column 15"));
+    CHECK(!table.item(15,14));
+    CHECK(MapProject::tableState(&table,&rpm,before,0,300,true,error));
+    CHECK(MapProject::tableState(&table,&rpm)==before);
+    delete rpm.takeItem(0,3);
+    CHECK(!MapProject::tableState(&table,&rpm,MapProject::tableState(&table,&rpm),0,300,false,error));
+    CHECK(error.contains("RPM column 4"));
+    CHECK(MapProject::tableState(&table,&rpm,before,0,300,true,error));
+    delete table.takeVerticalHeaderItem(8);
+    CHECK(!MapProject::tableState(&table,&rpm,MapProject::tableState(&table,&rpm),0,300,false,error));
+    CHECK(error.contains("Load row 9"));
+    CHECK(MapProject::tableState(&table,&rpm,before,0,300,true,error));
+    CHECK(MapProject::tableState(&table,&rpm)==before);
+    QTableWidget undersized(15,16);
+    CHECK(!MapProject::tableState(&undersized,&rpm,before,0,300,true,error));
+    CHECK(!undersized.item(0,0));
     auto native=data;auto nativePages=native["pages"].toObject();nativePages["afr"]=QString::fromLatin1(QByteArray(576,0).toHex());native["pages"]=nativePages;QJsonObject nativeDecoded;CHECK(MapProject::decode(MapProject::encode(native,error),nativeDecoded,error));CHECK(nativeDecoded==native);
     nativePages["afr"]=QString::fromLatin1(QByteArray(576,1).toHex());native["pages"]=nativePages;CHECK(!MapProject::decode(MapProject::encode(native,error),nativeDecoded,error));
     std::cout<<"Whole-map checksum, four pages, tables, all parameter/sensor drafts, six-cylinder offline profile, no ECU access, atomic file save and invalid input checks passed\n";
