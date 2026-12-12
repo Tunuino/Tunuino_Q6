@@ -651,11 +651,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *navigationSearch = new QLineEdit(navigationPanel);
     navigationSearch->setPlaceholderText(tr("Search settings..."));
     navigationSearch->setClearButtonEnabled(true);
-    navigationLayout->addWidget(ecuSelection);
     navigationLayout->addWidget(navigationSearch);
     auto consoleWords=QSharedPointer<ConsoleWords>::create();
     if(consoleWords->code!="de" && consoleWords->code!="pt")consoleWords->code="en";
     const auto uiText=[consoleWords](const QString &source){return consoleWords->display(source);};
+    // The target selector stays available even when both docks and shortcuts are hidden.
+    auto *pickerLayout=static_cast<QBoxLayout*>(ecuSelection->layout());
+    pickerLayout->setDirection(QBoxLayout::LeftToRight);
+    pickerLayout->setContentsMargins(6,1,8,1);
+    pickerLayout->setSpacing(6);
+    auto *pickerTitle=static_cast<QLabel*>(pickerLayout->itemAt(0)->widget());
+    auto *pickerChoice=ecuSelection->findChild<QComboBox*>("projectEcuChoice");
+    auto *pickerApply=ecuSelection->findChild<QPushButton*>("projectEcuApply");
+    auto *pickerMessage=ecuSelection->findChild<QLabel*>("projectEcuState");
+    pickerMessage->hide();
+    pickerChoice->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    pickerChoice->setStyleSheet("QComboBox { padding: 2px 6px; min-height: 20px; }");
+    pickerApply->setStyleSheet("QPushButton { padding: 3px 9px; min-height: 18px; }");
+    pickerTitle->setBuddy(pickerChoice);
+    pickerChoice->setItemText(0,QString::fromUtf8(u8"\u2014"));
+    menuBar()->setCornerWidget(ecuSelection,Qt::TopRightCorner);
+    const auto updateEcuPicker=[=]{
+        const bool pt=consoleWords->code=="pt", de=consoleWords->code=="de";
+        const QString label=pt?"Selecionar ECU":de?QString::fromUtf8(u8"ECU ausw\u00e4hlen"):"Select ECU";
+        const auto active=ecuSelection->selected();
+        const auto candidate=pickerChoice->currentData().toString();
+        const bool pending=!candidate.isEmpty() && candidate!=active;
+        pickerTitle->setText(pending && !active.isEmpty()
+            ? (pt?"Ativa: ":de?"Aktiv: ":"Active: ")+active : label);
+        pickerChoice->setAccessibleName(label);
+
+        pickerChoice->setToolTip(active.isEmpty()?label:QStringLiteral("ECU: ")+active);
+        pickerApply->setText(pt?"Aplicar":de?QString::fromUtf8(u8"\u00dcbernehmen"):"Apply");
+        pickerApply->setToolTip(uiText("Use selected ECU"));
+        pickerApply->setEnabled(pending);
+        ecuSelection->updateGeometry();
+    };
+    connect(pickerChoice,&QComboBox::currentIndexChanged,this,[=](int index){
+        if(index==0 && !ecuSelection->selected().isEmpty()){
+            QSignalBlocker blocker(pickerChoice);
+            pickerChoice->setCurrentIndex(pickerChoice->findData(ecuSelection->selected()));
+        }
+        updateEcuPicker();
+    });
+    connect(pickerApply,&QPushButton::clicked,this,[=]{
+        updateEcuPicker();
+        if(pickerMessage->text().startsWith("Finish the active")){
+            statusBar()->showMessage(consoleWords->code=="pt"?"Termine a tarefa em curso antes de mudar de ECU."
+                :consoleWords->code=="de"?"Beenden Sie den laufenden Vorgang vor dem ECU-Wechsel.":pickerMessage->text(),8000);
+        }
+    });
     auto *navigationTree = new QTreeWidget(navigationPanel);
     navigationTree->setItemDelegate(new ConsoleTreeLabels(navigationTree,consoleWords));
     navigationTree->setObjectName("MainNavigation");navigationTree->setStyleSheet("QTreeWidget{font-family:'Segoe UI';font-size:10pt;}QTreeWidget::item{padding:1px 0;min-height:21px;}QTreeWidget::item:selected{background:#168bd2;color:white;}");navigationTree->setIconSize(QSize(18,18));
@@ -4602,7 +4647,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!ecuSelection->proteus())connectionStatus_->setText(ecuSelection->selected().isEmpty()?tr("OFFLINE | Select ECU first"):tr("OFFLINE | UAefi selected — project editing"));
     };
     ecuSelection->mayChange=mapProject->canUse;
-    ecuSelection->changed=[=]{enforceEcuSelection();if(*parameterNavigation)(*parameterNavigation)(ecuSelection->proteus()?"io.configuration":"io.uaefi.pinout");};
+    ecuSelection->changed=[=]{updateEcuPicker();enforceEcuSelection();if(*parameterNavigation)(*parameterNavigation)(ecuSelection->proteus()?"io.configuration":"io.uaefi.pinout");};
     auto enforcing=QSharedPointer<bool>::create(false);
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*){if(*enforcing)return;*enforcing=true;enforceEcuSelection();*enforcing=false;});
     enforceEcuSelection();
@@ -4622,12 +4667,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         navigationSearch->setPlaceholderText(uiText("Search settings..."));
         navigationTree->viewport()->update();
         navigationTree->doItemsLayout();
-        for(auto *button:ecuSelection->findChildren<QPushButton*>())
-            if(button->objectName()=="projectEcuApply")button->setText(uiText("Use selected ECU"));
-        for(auto *label:ecuSelection->findChildren<QLabel*>()){
-            if(label->text()=="1. Select ECU")label->setProperty("ecuPrompt",true);
-            if(label->property("ecuPrompt").toBool())label->setText(uiText("1. Select ECU"));
-        }
+        updateEcuPicker();
         diagnostics->setWindowTitle(uiText("Proteus | Connection and sensors"));
         copyReport->setText(uiText("Copy report"));
         closeReport->setText(uiText("Close"));
