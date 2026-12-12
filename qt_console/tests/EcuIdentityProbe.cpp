@@ -1,4 +1,5 @@
 #include "../src/ecu/SerialSession.h"
+#include "../src/ecu/EcuPowerState.h"
 #include <QCoreApplication>
 #include <QSerialPortInfo>
 #include <QTimer>
@@ -34,8 +35,8 @@ int main(int argc, char **argv) {
         [&](const QString &reason) { err << "FAILED: " << reason << "\n"; exitCode = 4; app.quit(); });
     QObject::connect(&session, &tunuino::SerialSession::responseReceived, &app,
         [&](const QByteArray &response) {
-            if (response.size() != 32 || response.mid(1, 7) != QByteArray("TUNUINO", 7)) {
-                err << "FAILED: Unexpected identity response (" << response.size() << " bytes)\n";
+            if (const auto reason = tunuino::EcuPowerState::identityError(response)) {
+                err << "FAILED: " << reason << " (" << response.size() << " bytes)\n";
                 exitCode = 5;
             } else {
                 out << "Identity OK | protocol=" << int(quint8(response[8]))
