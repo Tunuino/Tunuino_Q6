@@ -468,7 +468,11 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     // Reference menus operate on layout/history only; ECU/project data stays intact.
     QStringList menuNames;for(auto *action:window.menuBar()->actions())menuNames<<action->text();CHECK(menuNames==QStringList({"File","Edit","Desktops","Tools","Window","Update","Help","ECU"}));
     const auto menuItems=[&](const QString &name){QStringList labels;auto *menu=window.findChild<QMenu*>(name);CHECK(menu);for(auto *action:menu->actions())if(!action->isSeparator())labels<<action->text();return labels;};
-    CHECK(menuItems("EditMenu")==QStringList({"Undo","Redo","Show undo list..","Show/hide Tree view panel","Show/hide Event log"}));CHECK(menuItems("WindowMenu")==QStringList({"Tile Horizontally","Tile Vertically","Next","Previous","Close all windows"}));
+    CHECK(menuItems("EditMenu")==QStringList({"Undo","Redo","Show undo list..","Show/hide Tree view panel","Show/hide Event log"}));CHECK(menuItems("WindowMenu")==QStringList({"Tile Horizontally","Tile Vertically","Next","Previous","Close all windows","Live"}));
+    auto *liveSummaryDock=window.findChild<QDockWidget*>("LiveSummaryDock");
+    CHECK(liveSummaryDock && !liveSummaryDock->isHidden());
+    liveSummaryDock->toggleViewAction()->trigger();CHECK(liveSummaryDock->isHidden());
+    liveSummaryDock->toggleViewAction()->trigger();CHECK(!liveSummaryDock->isHidden());
     auto *desktops=dynamic_cast<tunuino::DesktopController*>(window.findChild<QObject*>("desktopController"));CHECK(desktops);const auto projectBeforeMenus=project->capture(error);const auto originalLayout=desktops->document();CHECK(window.findChild<QTabBar*>("desktopTabs")->count()==6);CHECK(window.findChild<QAction*>("desktopNext")->shortcut()==QKeySequence("Ctrl+Shift+P"));
     auto legacyDesktopDocument=QJsonDocument::fromJson(originalLayout).object();
     auto legacyDesktops=legacyDesktopDocument["desktops"].toArray();
