@@ -20,6 +20,20 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
     bg.setColorAt(0,QColor("#271619"));bg.setColorAt(.38,QColor("#141416"));bg.setColorAt(1,QColor("#09090b"));
     p.setBrush(bg);p.setPen(QPen(QColor("#c62029"),1.5));
     p.drawRoundedRect(QRectF(2,2,width-4,height-4),9,9);
+    QPixmap logo(":/branding/tunuino.png");
+    logo=logo.scaled(468,142,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+    auto text=[&](QRect rect,const QString &label,int size,QColor ink,bool bold){
+        QFont font("Segoe UI");font.setPixelSize(size);font.setBold(bold);
+        p.setFont(font);p.setPen(ink);p.drawText(rect,Qt::AlignVCenter|Qt::AlignHCenter,label);
+    };
+    if(setup){
+        p.drawPixmap(QRectF(175-logo.width()/4.,82-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
+        text({310,43,415,44},stage,26,Qt::white,true);
+        text({310,89,415,30},"VERSION  "+QCoreApplication::applicationVersion(),16,QColor("#ff5656"),true);
+        p.end();
+        return image;
+    }
+    p.drawPixmap(QRectF(540-logo.width()/4.,48-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
     // Only the engine region of the approved artwork is used. Version, branding
     // and loading stages are drawn independently for every build.
     static const QImage engine=[] {
@@ -39,19 +53,12 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
         return tile;
     }();
     p.drawImage(QRectF(13,4,284,127),engine,engine.rect());
-    QPixmap logo(":/branding/tunuino.png");
-    logo=logo.scaled(468,142,Qt::KeepAspectRatio,Qt::SmoothTransformation);
-    p.drawPixmap(QRectF(540-logo.width()/4.,48-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
-    auto text=[&](QRect rect,const QString &label,int size,QColor ink,bool bold){
-        QFont font("Segoe UI");font.setPixelSize(size);font.setBold(bold);
-        p.setFont(font);p.setPen(ink);p.drawText(rect,Qt::AlignVCenter|Qt::AlignHCenter,label);
-    };
     text({20,130,272,24},"VERSION  "+QCoreApplication::applicationVersion(),14,QColor("#ff5656"),true);
-    text({335,84,403,29},stage,setup?18:14,Qt::white,true);
+    text({335,84,403,29},stage,14,Qt::white,true);
     p.setPen(Qt::NoPen);
     for(int n=0;n<40;++n){
         p.setBrush(n<progress?QColor("#e52c36"):QColor("#343438"));
-        p.drawRect(QRectF(339+n*10,125,8,setup?4:12));
+        p.drawRect(QRectF(339+n*10,125,8,12));
     }
     p.end();
     return image;
@@ -64,7 +71,7 @@ int main(int argc, char *argv[]) {
     QApplication::setWindowIcon(QIcon(":/branding/tunuino.png"));
     QApplication::setOrganizationName("Tunuino");
     if(app.arguments().contains("--render-setup-art")){
-        const auto banner=launchPanel("Tunuino Console Setup",40,true);
+        const auto banner=launchPanel("Tunuino Console Setup",0,true);
         const auto splash=launchPanel("Loading Tunuino Console...",18);
         return banner.toImage().convertToFormat(QImage::Format_RGB888).save("setup-panel.bmp")
             && splash.scaledToWidth(760,Qt::SmoothTransformation).save("startup.png") ? 0 : 1;
