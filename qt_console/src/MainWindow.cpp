@@ -430,6 +430,10 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Autoconnect / Work online",{QString::fromUtf8(u8"Ligação automática / Trabalhar online"),"Automatisch verbinden / Online arbeiten"}},
+        {"All commands",{"Todos os comandos","Alle Befehle"}},
+        {"Open log files",{"Abrir ficheiros de registo",QString::fromUtf8(u8"Protokolldateien öffnen")}},
+        {"Finish the current operation first",{QString::fromUtf8(u8"Termine primeiro a operação em curso"),QString::fromUtf8(u8"Zuerst den laufenden Vorgang abschließen")}},
         {"Engine settings",{QString::fromUtf8(u8"Definições do motor"),QString::fromUtf8(u8"Motoreinstellungen")}},
         {"Manual firmware update",{QString::fromUtf8(u8"Atualização manual do firmware"),QString::fromUtf8(u8"Manuelles Firmware-Update")}},
         {"Tunuino settings",{QString::fromUtf8(u8"Definições da Tunuino"),QString::fromUtf8(u8"Tunuino-Einstellungen")}},
@@ -3569,7 +3573,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connectionBadge->setFlat(true);
     connectionBadge->setAutoDefault(false);
     connectionBadge->setObjectName(QStringLiteral("EcuConnectionBadge"));
-    menuBar()->setCornerWidget(connectionBadge,Qt::TopLeftCorner);
+
     connectionBadge->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
     // Read-only view of the same samples and calibration results as Engine Status.
     auto *diagnostics = new QDialog(this);
@@ -4307,6 +4311,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // Commands remain in their menus; no legacy icon toolbar is constructed or restored.
     const auto applyOptions=[=]{resizeDocks({navigationDock},{tunuino::option("panelSize",297)},Qt::Horizontal);for(auto *grid:{maps,ignitionMap,afrMap}){grid->itemChanged(grid->item(0,0));QResizeEvent resize(grid->size(),grid->size());QApplication::sendEvent(grid,&resize);grid->viewport()->update();}fuelSurface->update();ignitionSurface->update();afrSurface->update();tuneDisplay->update();for(auto *widget:findChildren<QWidget*>())widget->update();};
     tools->optionsChanged=applyOptions;applyOptions();desktopController->identitySupplier=[=]{auto state=tools->snapshot?tools->snapshot():tunuino::ToolSnapshot{};return state.valid()?state.identity.mid(20,12):QByteArray{};};
+    auto allowAutoConnect=QSharedPointer<bool>::create(true);
     tunuino::AutoConnection::Hooks autoConnectionHooks;
     autoConnectionHooks.ports = [] {
         QVector<tunuino::AutoPort> result;
@@ -4315,7 +4320,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         return result;
     };
     autoConnectionHooks.isOpen = [session] { return session->isOpen(); };
-    autoConnectionHooks.suspended = [=] { return !ecuSelection->proteus()||firmwarePage->isVisible(); };
+    autoConnectionHooks.suspended = [=] { return !*allowAutoConnect || !ecuSelection->proteus()||firmwarePage->isVisible(); };
     autoConnectionHooks.close = [session] { session->close(); };
     autoConnectionHooks.begin = [=](const QString &name) {
         liveTimer->stop();
@@ -5306,6 +5311,108 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     languageMenu->setObjectName("ConsoleLanguage");
     auto *languages=new QActionGroup(languageMenu);
     languages->setExclusive(true);
+    auto *commandBar=new QWidget(menuBar());
+    commandBar->setObjectName("consoleCommandBar");
+    auto *rowCommands=new QHBoxLayout(commandBar);
+    rowCommands->setContentsMargins(5,2,4,2);
+    rowCommands->setSpacing(3);
+    const auto commandIcon=[](int kind){
+        QPixmap pix(56,56);pix.fill(Qt::transparent);
+        QPainter p(&pix);p.scale(2,2);p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        const auto box=[&](int x,int y,int w,int h,const char *color){
+            p.fillRect(x,y,w,h,QColor(color));
+        };
+        if(kind==0){
+            p.setBrush(QColor("#73777b"));p.drawEllipse(2,2,24,24);
+            p.setBrush(Qt::white);
+            p.drawPolygon(QPolygonF{QPointF(16,3),{6,16},{13,16},{11,25},{22,11},{15,11}});
+        }else if(kind==1){
+            box(2,5,11,7,"#ffaf19");box(2,8,24,16,"#ed9514");box(2,10,24,12,"#ffcf33");
+        }else if(kind==2){
+            box(3,3,22,22,"#8d929c");box(7,3,14,9,"#dce4ec");box(8,16,12,9,"#333941");box(15,18,3,6,"#eeeef1");
+        }else if(kind==3){
+            box(2,4,12,20,"#c64e63");box(14,4,12,20,"#488bda");
+            QFont f("Segoe UI");f.setBold(true);f.setPixelSize(11);p.setFont(f);p.setPen(Qt::white);
+            p.drawText(QRect(2,4,12,20),Qt::AlignCenter,"A");p.drawText(QRect(14,4,12,20),Qt::AlignCenter,"B");
+        }else{
+            p.setBrush(QColor("#279ed8"));p.drawEllipse(3,3,22,22);
+            p.setBrush(Qt::white);p.drawPolygon(QPolygonF{QPointF(11,7),{22,14},{11,21}});
+        }
+        p.end();pix.setDevicePixelRatio(2);return QIcon(pix);
+    };
+    const auto command=[=](const char *id,int kind,QAction *action){
+        auto *b=new QToolButton(commandBar);
+        b->setObjectName(id);
+        b->setAutoRaise(true);
+        b->setStyleSheet("QToolButton{background:transparent;border:1px solid transparent;border-radius:4px;color:white;}QToolButton:hover{background:#353535;border-color:#777;} QToolButton:checked{background:#16432e;} QToolButton::menu-indicator{image:none;}");
+        b->setFixedSize(32,32);
+        if(action){
+            b->setEnabled(action->isEnabled());
+            connect(action,&QAction::changed,b,[=]{b->setEnabled(action->isEnabled());});
+            connect(b,&QToolButton::clicked,action,&QAction::trigger);
+        }
+        if(kind>=0)b->setIcon(commandIcon(kind));
+        b->setIconSize(QSize(26,26));rowCommands->addWidget(b);
+        return b;
+    };
+    auto *onlineSwitch=command("onlineSwitch",0,nullptr);
+    onlineSwitch->setCheckable(true);onlineSwitch->setChecked(true);
+    connect(onlineSwitch,&QToolButton::clicked,this,[=](bool enabled){
+        if(!enabled && (writer->busy() || *writePending || *readBusy || *validationPending || *toolBusy || property("mapWriteBusy").toBool())){
+            onlineSwitch->setChecked(true);
+            statusBar()->showMessage(uiText("Finish the current operation first"),5000);return;
+        }
+        *allowAutoConnect=enabled;
+        if(!enabled && session->isOpen())session->close();
+        if(enabled && !ecuSelection->proteus()){
+            refreshStart();home->show();home->raise();homeChoice->setFocus();
+        }
+    });
+    auto *openButton=command("commandOpen",1,openProject);
+    auto *saveButton=command("commandSave",2,saveProject);
+    auto *compareButton=command("commandCompare",3,compareAction);
+    rowCommands->addSpacing(10);
+    auto *logsButton=command("commandLogs",4,nullptr);
+    connect(logsButton,&QToolButton::clicked,this,[=]{
+        if(!ecuSelection->proteus()){
+            refreshStart();home->show();home->raise();homeChoice->setFocus();
+            statusBar()->showMessage(uiText("Select ECU"),5000);return;
+        }
+        home->hide();
+        graphLogAction->trigger();
+        if(auto *loadLog=graphLog->findChild<QAction*>("logOpen"))loadLog->trigger();
+    });
+    rowCommands->addSpacing(44);
+    connectionBadge->setMinimumWidth(180);
+    rowCommands->addWidget(connectionBadge);
+    auto *allCommands=new QMenu(commandBar);
+    allCommands->setObjectName("allConsoleMenus");
+    const auto originalMenus=menuBar()->actions();
+    for(auto *action:originalMenus){
+        allCommands->addAction(action);
+        menuBar()->removeAction(action);
+    }
+    auto *moreButton=command("commandMenu",-1,nullptr);
+    moreButton->setText("...");
+    moreButton->setMenu(allCommands);
+    moreButton->setPopupMode(QToolButton::InstantPopup);
+    auto *helpButton=command("commandHelp",-1,nullptr);
+    helpButton->setText("?");
+    helpButton->setStyleSheet("QToolButton{background:#b22125;color:white;border-radius:13px;font-weight:bold;}QToolButton::menu-indicator{image:none;}");
+    helpButton->setFixedSize(26,26);
+    helpButton->setMenu(helpMenu);helpButton->setPopupMode(QToolButton::InstantPopup);
+    menuBar()->setMinimumHeight(38);
+    menuBar()->setCornerWidget(commandBar,Qt::TopLeftCorner);
+    const auto labelCommands=[=]{
+        const auto label=[](QToolButton *button,const QString &title){
+            button->setAccessibleName(title);button->setToolTip(title);
+        };
+        label(onlineSwitch,uiText("Autoconnect / Work online"));
+        label(openButton,openProject->text());label(saveButton,saveProject->text());
+        label(compareButton,compareAction->text());label(logsButton,uiText("Open log files"));
+        label(moreButton,uiText("All commands"));label(helpButton,uiText("Help"));
+    };
     const auto applyLanguage=[=]{
         translateQuick();
         refreshStart();
@@ -5316,6 +5423,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             }
             action->setText(uiText(action->property("tunuinoSourceLabel").toString()));
         }
+        labelCommands();
         navigationSearch->setPlaceholderText(uiText("Search settings..."));
         navigationTree->viewport()->update();
         navigationTree->doItemsLayout();
