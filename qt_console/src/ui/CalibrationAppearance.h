@@ -48,19 +48,19 @@ public:
         }return QProxyStyle::hitTestComplexControl(c,o,position,w);
     }
     void drawPrimitive(PrimitiveElement element,const QStyleOption *o,QPainter *p,const QWidget *w=nullptr)const override{
-        if(element==PE_FrameWindow&&qobject_cast<const QMdiSubWindow*>(w)){p->save();const bool active=o->state&State_Active;const QColor colors[]={active?QColor("#54d1ee"):QColor("#a6b6bd"),QColor("#edf0e7"),QColor("#c7d1d2"),QColor("#8a9a9d")};for(int i=0;i<4;++i){p->setPen(colors[i]);p->drawRect(o->rect.adjusted(i,i,-i-1,-i-1));}p->restore();return;}
+        if(element==PE_FrameWindow&&qobject_cast<const QMdiSubWindow*>(w)){p->save();const bool active=o->state&State_Active;const QColor colors[]={active?QColor("#af1c22"):QColor("#393939"),QColor("#301414"),QColor("#191919"),QColor("#151515")};for(int i=0;i<4;++i){p->setPen(colors[i]);p->drawRect(o->rect.adjusted(i,i,-i-1,-i-1));}p->restore();return;}
         QProxyStyle::drawPrimitive(element,o,p,w);
     }
     void drawComplexControl(ComplexControl c,const QStyleOptionComplex *o,QPainter *p,const QWidget *w=nullptr)const override{
         const auto *t=qstyleoption_cast<const QStyleOptionTitleBar*>(o);
         if(c!=CC_TitleBar||!t||!qobject_cast<const QMdiSubWindow*>(w)){QProxyStyle::drawComplexControl(c,o,p,w);return;}
-        p->save();const bool active=t->state&State_Active;QLinearGradient bg(t->rect.topLeft(),t->rect.bottomLeft());bg.setColorAt(0,QColor(active?"#d3eaf3":"#e0e5e3"));bg.setColorAt(1,QColor(active?"#9bc4d4":"#bec9cb"));p->fillRect(t->rect,bg);p->setPen(QColor("#e6f2f4"));p->drawLine(t->rect.bottomLeft(),t->rect.bottomRight());
+        p->save();const bool active=t->state&State_Active;QLinearGradient bg(t->rect.topLeft(),t->rect.bottomLeft());bg.setColorAt(0,QColor(active?"#242424":"#1c1c1c"));bg.setColorAt(1,QColor(active?"#111111":"#111111"));p->fillRect(t->rect,bg);p->setPen(QColor("#ac2020"));p->drawLine(t->rect.bottomLeft(),t->rect.bottomRight());
         const auto area=[&](SubControl sc){return subControlRect(CC_TitleBar,t,sc,w);};
         if(t->subControls&SC_TitleBarSysMenu){const auto r=area(SC_TitleBarSysMenu);t->icon.paint(p,r.adjusted(2,2,-2,-2));}
-        if(t->subControls&SC_TitleBarLabel){p->setPen(QColor(active?"#425b67":"#7e8d90"));QFont f=w->font();f.setPointSizeF(9.5);f.setBold(false);p->setFont(f);const auto r=area(SC_TitleBarLabel);p->drawText(r.adjusted(3,0,-3,0),Qt::AlignVCenter|Qt::AlignLeft,QFontMetrics(f).elidedText(t->text,Qt::ElideRight,r.width()-6));}
+        if(t->subControls&SC_TitleBarLabel){p->setPen(QColor(active?"#ffffff":"#c7c7c7"));QFont f=w->font();f.setPointSizeF(9.5);f.setBold(false);p->setFont(f);const auto r=area(SC_TitleBarLabel);p->drawText(r.adjusted(3,0,-3,0),Qt::AlignVCenter|Qt::AlignLeft,QFontMetrics(f).elidedText(t->text,Qt::ElideRight,r.width()-6));}
         for(auto sc:{SC_TitleBarMinButton,SC_TitleBarMaxButton,SC_TitleBarNormalButton,SC_TitleBarCloseButton}){
             if(!(t->subControls&sc))continue;const auto r=area(sc).adjusted(2,4,-2,-4);if(r.isEmpty())continue;const bool close=sc==SC_TitleBarCloseButton;const bool hover=t->activeSubControls&sc;
-            QLinearGradient g(r.topLeft(),r.bottomLeft());g.setColorAt(0,QColor(close&&active?"#edbba9":hover?"#effbff":"#e4eff2"));g.setColorAt(1,QColor(close&&active?"#ba6048":hover?"#a8d8e9":"#a8bfc9"));p->setBrush(g);p->setPen(QColor("#849da9"));p->drawRoundedRect(r,1,1);const QPoint center=r.center();p->setPen(QPen(QColor(close&&active?"#ffffff":"#6d8795"),1.8));
+            QLinearGradient g(r.topLeft(),r.bottomLeft());g.setColorAt(0,QColor(close&&active?"#ab1d21":hover?"#505050":"#292929"));g.setColorAt(1,QColor(close&&active?"#831115":hover?"#373737":"#1a1a1a"));p->setBrush(g);p->setPen(QColor("#555555"));p->drawRoundedRect(r,1,1);const QPoint center=r.center();p->setPen(QPen(QColor(close&&active?"#ffffff":"#eeeeee"),1.8));
             if(sc==SC_TitleBarMinButton)p->drawLine(center+QPoint(-4,3),center+QPoint(4,3));
             else if(sc==SC_TitleBarMaxButton)p->drawRect(QRect(center-QPoint(4,4),QSize(8,8)));
             else if(sc==SC_TitleBarNormalButton){p->drawRect(QRect(center-QPoint(2,5),QSize(7,7)));p->setBrush(g);p->drawRect(QRect(center-QPoint(5,2),QSize(7,7)));}
