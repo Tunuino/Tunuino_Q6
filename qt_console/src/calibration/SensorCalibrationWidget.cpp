@@ -25,10 +25,16 @@ namespace tunuino {
 SensorCalibrationWidget::SensorCalibrationWidget(SensorKind kind,QWidget *parent):QWidget(parent),kind_(kind){
     setObjectName(QStringLiteral("sensor%1").arg(SensorCalibrationCodec::name(kind)));
     auto *layout=new QVBoxLayout(this);layout->setContentsMargins(4,4,4,4);layout->setSpacing(3);
-    auto *bar=SensorUi::toolbar(this);bar->setObjectName("sensorToolbar");
-    auto *open=bar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Open),tr("Open calibration"));auto *store=bar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Save),tr("Save calibration"));restore_=bar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Defaults),tr("Restore last loaded calibration"));bar->addSeparator();auto *help=bar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Help),tr("Help"));
+    auto *bar=SensorUi::section(this,SensorCalibrationCodec::name(kind_));
+    bar->setObjectName("sensorHeading");
+    bar->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto *open=new QAction(tr("Open calibration"),bar);
+    auto *store=new QAction(tr("Save calibration"),bar);
+    restore_=new QAction(tr("Restore last loaded calibration"),bar);
+    auto *help=new QAction(tr("Help"),bar);
+    bar->addActions({open,store,restore_,help});
     connect(open,&QAction::triggered,this,[this]{file(false);});connect(store,&QAction::triggered,this,[this]{file(true);});connect(restore_,&QAction::triggered,this,[this]{if(header_.size()!=256||aux_.size()!=256)return;edited_=false;projectEdits_=false;load(header_,aux_,identity_,generation_);});connect(help,&QAction::triggered,this,[this]{QMessageBox::information(this,SensorCalibrationCodec::name(kind_),tr("Select the ECU connection above the calibration points. Enter measured voltage/calibration points or capture a fresh sample from the selected input. Toolbar files contain this sensor only; File / Save Project as stores the whole project. Write to ECU is available through ECU / F2 or the table context menu. Opening files, restoring values or editing never arms outputs."));});
-    layout->addWidget(bar);layout->addWidget(SensorUi::section(this,SensorCalibrationCodec::name(kind_)));
+    layout->addWidget(bar);
     const int points=SensorCalibrationCodec::points(kind_);table_=new QTableWidget(1+(kind_==SensorKind::Lambda?1:0)+points*(kind_==SensorKind::Tps?1:2),2,this);table_->setObjectName("sensorPoints");SensorUi::grid(table_);int row=0;
     table_->setItem(row,0,new QTableWidgetItem(tr("Input")));auto *inputRow=new QWidget(table_);auto *inputLayout=new QHBoxLayout(inputRow);inputLayout->setContentsMargins(0,0,0,0);inputLayout->setSpacing(2);input_=new QComboBox(inputRow);input_->setObjectName("sensorInput");input_->addItem(tr("Disabled"),0);SensorUi::choices(input_);auto *custom=new QPushButton(tr("Customise..."),inputRow);custom->setObjectName("sensorCustomise");inputLayout->addWidget(input_,1);inputLayout->addWidget(custom);table_->setCellWidget(row++,1,inputRow);connect(custom,&QPushButton::clicked,this,[this]{chooseInput();});connect(input_,&QComboBox::currentIndexChanged,this,[this]{edit();});
     table_->setRowHidden(0,true);

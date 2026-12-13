@@ -68,32 +68,17 @@ ParameterWidget::ParameterWidget(ParameterBlock block,QWidget *parent):QWidget(p
         table_->cellWidget(row,1)->setProperty("parameterRow",row);table_->cellWidget(row,1)->installEventFilter(this);for(auto *child:table_->cellWidget(row,1)->findChildren<QWidget*>()){child->setProperty("parameterRow",row);child->installEventFilter(this);}
         if(block_.key=="ignition.firing"&&row>=1&&row<=12)table_->item(row,0)->setForeground(QColor("#8de522"));setValue(row,f.initial);if(block_.key.endsWith(".outputs"))table_->setRowHidden(row,true);
     }
-    table_->setStyleSheet("QTableWidget{background:#27292a;color:#eeeeee;font-family:'Segoe UI';font-size:10pt;font-weight:500;gridline-color:#777b79;selection-background-color:#078bda;} QTableWidget QComboBox,QTableWidget QDoubleSpinBox{background:transparent;border:0;border-radius:0;padding:0 4px;font-family:'Segoe UI';font-size:10pt;font-weight:500;} QTableWidget QComboBox::drop-down{border:0;background:transparent;width:14px;} QTableWidget QComboBox:disabled,QTableWidget QDoubleSpinBox:disabled{color:#92999a;} QTableWidget QDoubleSpinBox:focus{background:#eceee8;color:#172126;} QTableWidget QCheckBox{background:transparent;padding-left:4px;} QTableWidget QCheckBox::indicator{width:14px;height:14px;border:2px solid #38d3df;background:transparent;} QTableWidget QCheckBox::indicator:checked{background:#38d3df;}");
-    for(int row=0;row<block_.fields.size();++row){const auto &f=block_.fields[row];QString color="#25c7f5";
-        if(!f.choices.isEmpty()&&f.choices.size()!=2)color="#ec58c9";
-        if(block_.key=="ignition.firing"&&f.key.startsWith("order"))color="#8bff00";
-        if(block_.key.endsWith(".outputs")||block_.key=="inputs.pressure"||((block_.key=="vtec.setup"||(block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters"))&&f.key=="output"))color="#8bff00";
-        if(f.choices.size()==2)color="#31d4df";
-        if(block_.key=="ignition.primary"&&(f.key=="angleLock"||f.key=="lockedAngle"))color="#f1e326";
-        if (block_.key=="inputs.analog") {
-            const QStringList colors{"#8bff00","#ec58c9","#25dce5","#ff761b","#25b8ff","#f1e326"};
-            color=row<22?colors[(row/2)%6]:colors[0];
-        }
+    for(int row=0;row<block_.fields.size();++row){const auto &f=block_.fields[row];
         if (digitalInput(block_.key)||block_.key=="inputs.pressure"||pulseBlock(block_.key)) {
-            color="#25dce5";
             table_->cellWidget(row,1)->setToolTip(f.key=="inputFilter"
                 ? tr("Native blanking: None, Low 5 us, Medium 10 us, High 20 us.")
                 : block_.help);
         }
-        if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")){if(row<2||(row>=13&&row<=15))color="#8bff00";else if(row==2||row==16)color="#ec58c9";else if(row>=7&&row<=10)color="#ff761b";else if(row==11||row==12)color="#25b8ff";else color="#25dce5";}
         // Keep fixed fields in the project format, but leave them out of the editor.
         if (f.width == 0 && block_.key != "ignition.firing") {
             table_->setRowHidden(row,true);
             table_->cellWidget(row,1)->setEnabled(false);
         }
-        if((block_.key=="vvt.pid"||block_.key=="vvt.cam2.pid"))color=row<3?"#ec58c9":row==5||row==6?"#ff761b":"#25dce5";
-        table_->item(row,0)->setForeground(QColor(color));table_->cellWidget(row,1)->setStyleSheet(QString("*{color:%1;}QDoubleSpinBox:focus,QDoubleSpinBox:focus QLineEdit{color:#172126;}QDoubleSpinBox:disabled,QDoubleSpinBox:disabled QLineEdit,QComboBox:disabled{color:#93989a;}").arg(color));
-        if(qobject_cast<QCheckBox*>(table_->cellWidget(row,1)))table_->cellWidget(row,1)->setStyleSheet(QString("QCheckBox::indicator{border:2px solid %1;background:transparent;}QCheckBox::indicator:checked{background:%1;}").arg(color));
     }
     if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")){auto *advanced=new QToolButton(this);advanced->setObjectName("vvtAdvanced");advanced->setText(tr("Output and activation conditions"));advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);advanced->setCheckable(true);advanced->setArrowType(Qt::RightArrow);layout->addWidget(advanced);for(int row=17;row<table_->rowCount();++row)table_->setRowHidden(row,true);connect(advanced,&QToolButton::toggled,this,[this,advanced](bool show){advanced->setArrowType(show?Qt::DownArrow:Qt::RightArrow);for(int row=17;row<table_->rowCount();++row)table_->setRowHidden(row,!show||(centralizedAssignments_&&assignmentField(block_.fields[row])));});}
     table_->verticalHeader()->setDefaultSectionSize((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")?26:30);auto *panel=new QGroupBox(block_.key=="ignition.firing"?tr("Firing order"):section->text(),this);
@@ -103,9 +88,7 @@ ParameterWidget::ParameterWidget(ParameterBlock block,QWidget *parent):QWidget(p
     content->setContentsMargins(8,6,8,6);
     content->addWidget(table_);
     layout->addWidget(panel,block_.key=="ignition.firing"?100:1);
-    table_->setShowGrid(false);
-    table_->setAlternatingRowColors(false);
-    table_->setStyleSheet("QTableWidget{background:#1b1b1b;border:0;color:white;selection-background-color:#393939;selection-color:white;} QTableWidget::item{padding:2px;}");
+    PanelTheme::form(table_,false);
     table_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Interactive);
     table_->setColumnWidth(0,225);
     for(int row=0;row<table_->rowCount();++row){
@@ -115,10 +98,7 @@ ParameterWidget::ParameterWidget(ParameterBlock block,QWidget *parent):QWidget(p
         label->setForeground(QColor("#f0f0f0"));
         if(block_.key=="ignition.firing" && row>=1 && row<=12)label->setText(tr("Firing order %1").arg(row));
         editor->setMaximumWidth(block_.key=="ignition.firing"?180:320);
-        editor->setStyleSheet("QDoubleSpinBox,QComboBox{background:#f1f1f1;color:#171717;border:1px solid #777;border-radius:2px;margin:2px 0;padding:0 5px;}"
-            "QComboBox QAbstractItemView{background:#f1f1f1;color:#171717;selection-background-color:#ad2117;selection-color:white;}"
-            "QDoubleSpinBox QLineEdit{background:transparent;color:#171717;} QDoubleSpinBox:disabled,QComboBox:disabled{background:#aaa;color:#414141;}"
-            "QCheckBox{background:transparent;color:white;}");
+
     }
     if(auto *advanced=findChild<QToolButton*>("vvtAdvanced")){layout->removeWidget(advanced);layout->addWidget(advanced);}if(block_.key=="ignition.firing")setupProfile();status_=new QLabel(tr("Offline editing. Connect and synchronize the ECU before writing."),this);status_->setObjectName("parameterStatus");status_->setWordWrap(true);layout->addWidget(status_);save_=new QPushButton(tr("Write to ECU"),this);save_->setObjectName("parameterSave");layout->addWidget(save_,0,Qt::AlignLeft);
     if(block_.key=="ignition.firing")layout->addStretch(1);

@@ -28,7 +28,7 @@ public:
  std::function<void()> writePid;std::function<bool()> pidWriteEnabled;std::function<bool()> pidPending;
  explicit EtbAutotune(int channel):channel_(channel){
   setObjectName(QString("etb%1Autotune").arg(channel+1));auto *layout=new QVBoxLayout(this);
-  auto *section=new QLabel(tr("ETB %1 — PID Autotune").arg(channel+1),this);section->setStyleSheet("background:#666764;color:white;font-weight:bold;padding:5px");layout->addWidget(section);
+  auto *section=new QLabel(tr("ETB %1 — PID Autotune").arg(channel+1),this);section->setStyleSheet("background:#181818;color:white;font-weight:bold;padding:5px");layout->addWidget(section);
   auto *instructions=new QLabel(tr("Uses stored ECU sensor calibrations and H-bridge assignment. Connect the throttle supply, stop the engine, disarm engine outputs and release the pedal. Start moves only this throttle around a 40% test point. Abort stops the experiment. Apply prepares a PID proposal locally; Write to ECU saves it explicitly."),this);instructions->setWordWrap(true);layout->addWidget(instructions);
   readings_=new QLabel(tr("No ECU readings"),this);readings_->setObjectName("etbReadings");layout->addWidget(readings_);plot_=new EtbTunePlot(this);layout->addWidget(plot_,1);
   status_=new QLabel(tr("Ready to read the ECU"),this);status_->setObjectName("etbTuneStatus");status_->setWordWrap(true);layout->addWidget(status_);

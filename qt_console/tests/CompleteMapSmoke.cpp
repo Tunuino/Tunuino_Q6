@@ -194,7 +194,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         for(int n=0;n<500&&!scope->snapshot().diagnosticValid();++n)QTest::qWait(20);
         const auto base=scope->snapshot();CHECK(base.diagnosticValid()&&base.pages[0][128]==0);
         CHECK(tools->snapshot().valid()==qEnvironmentVariable("TUNUINO_SERIAL_FAULT").isEmpty());
-        auto *wizard=dynamic_cast<tunuino::TriggerWizard*>(window.findChild<QWidget*>("triggerWizard"));CHECK(wizard);wizard->next();CHECK(wizard->currentId()==2&&wizard->reviewReady());
+        auto *wizard=dynamic_cast<tunuino::TriggerWizard*>(window.findChild<QWidget*>("triggerWizard"));CHECK(wizard);
+        auto *primaryForm=wizard->findChild<QTableWidget*>("primaryTriggerForm");
+        CHECK(primaryForm && !primaryForm->showGrid() && primaryForm->rowCount()==5);
+        CHECK(primaryForm->styleSheet().contains("#1b1b1b") && primaryForm->styleSheet().contains("#f1f1f1"));
+        CHECK(primaryForm->cellWidget(0,1)->maximumWidth()==215);
+        wizard->next();CHECK(wizard->currentId()==2&&wizard->reviewReady());
         auto localDraft=wizard->editorState();localDraft["capture"]=false;CHECK(wizard->restoreEditor(localDraft,true,error));wizard->keepProjectEdits(true);wizard->loadOffline(base.pages[0],base.pages[3]);CHECK(!wizard->reviewReady());
         QPushButton *capture=nullptr;for(auto *button:scope->findChildren<QPushButton*>())if(button->text()=="Capture")capture=button;CHECK(capture);capture->click();
         for(int n=0;n<200&&scope->busy();++n)QTest::qWait(20);CHECK(!scope->busy()&&scope->findChild<QLabel*>("triggerScopeStatus")->text().contains("No crank/cam edges"));

@@ -1,4 +1,5 @@
 #pragma once
+#include "../ui/PanelTheme.h"
 #include "TriggerPresets.h"
 #include <QDialog>
 #include <QTableWidget>
@@ -36,15 +37,15 @@ public:
         setObjectName("triggerPresetDialog");setWindowTitle(tr("Trigger wizard"));
         setWindowFlags(Qt::Dialog|Qt::WindowTitleHint|Qt::WindowCloseButtonHint);setWindowModality(Qt::ApplicationModal);
         auto *layout=new QVBoxLayout(this);layout->setContentsMargins(8,8,8,8);layout->setSpacing(8);
-        auto *header=new QLabel(tr("Trigger wizard"),this);header->setStyleSheet("background:#686a66;color:#f1f1e7;font:600 10pt 'Segoe UI';padding:4px;");layout->addWidget(header);
+        auto *header=new QLabel(tr("Trigger wizard"),this);tunuino::PanelTheme::heading(header);layout->addWidget(header);
         table_=new QTableWidget(9,2,this);table_->setObjectName("triggerPresetTable");table_->horizontalHeader()->hide();table_->verticalHeader()->hide();table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);table_->verticalHeader()->setDefaultSectionSize(30);table_->setEditTriggers(QAbstractItemView::NoEditTriggers);table_->setSelectionMode(QAbstractItemView::SingleSelection);table_->setSelectionBehavior(QAbstractItemView::SelectRows);table_->setFont(QFont("Segoe UI",10));
-        table_->setStyleSheet("QTableWidget{font:10pt 'Segoe UI';background:#252829;color:#8bff00;gridline-color:#7b7d78;border:1px solid #c3cbc7;selection-background-color:#118ecb;selection-color:white;}QComboBox{combobox-popup:0;font:10pt 'Segoe UI';background:transparent;color:#e2e6df;border:0;padding:1px;}QCheckBox::indicator{width:16px;height:16px;border:1px solid #9da89c;background:#eeeeE5;}QCheckBox::indicator:checked{background:#eeeee5;}QCheckBox::indicator:disabled{background:#3a3d3a;border-color:#696c67;}");
+        tunuino::PanelTheme::form(table_);
         table_->setItem(0,0,new QTableWidgetItem(tr("Predefined triggers")));engines_=new QComboBox(table_);engines_->setObjectName("predefinedTriggers");for(const auto &preset:TriggerPresets::catalog()){engines_->addItem(preset.name);engines_->setItemData(engines_->count()-1,TriggerPresets::description(engines_->count()-1)+"\n"+preset.sources.join("\n"),Qt::ToolTipRole);}// A dedicated item view/delegate keeps the popup independent of the
         // table's combo/menu painting, which otherwise renders pale text on pale rows.
         auto *engineList=new QListView(engines_);engineList->setObjectName("triggerEngineList");
         engines_->setView(engineList);engineList->setItemDelegate(new QStyledItemDelegate(engineList));
         engineList->setUniformItemSizes(true);engineList->setFont(QFont("Segoe UI",10));
-        engineList->setStyleSheet("QListView#triggerEngineList{font:10pt 'Segoe UI';background:#e7e7dc;color:#222222;border:1px solid #7b7d78;outline:0;selection-background-color:#118ecb;selection-color:#ffffff;}QListView#triggerEngineList::item{color:#222222;background:#e7e7dc;min-height:24px;padding:2px 5px;}QListView#triggerEngineList::item:selected{color:#ffffff;background:#118ecb;}");
+        engineList->setStyleSheet("QListView#triggerEngineList{font:10pt 'Segoe UI';background:#f1f1f1;color:#222222;border:1px solid #7b7d78;outline:0;selection-background-color:#a51d18;selection-color:#ffffff;}QListView#triggerEngineList::item{color:#222222;background:#f1f1f1;min-height:24px;padding:2px 5px;}QListView#triggerEngineList::item:selected{color:#ffffff;background:#a51d18;}");
         engines_->setMaxVisibleItems(11);table_->setCellWidget(0,1,engines_);
         const QStringList names{tr("Apply to primary trigger"),tr("Apply to secondary trigger"),tr("Apply to CAM#2 trigger"),tr("Apply to firing order"),tr("Apply to ignition outputs"),tr("Apply to injector phase"),tr("Apply to coil dwell time"),tr("Apply to VVTi CAMs offsets")};
         for(int i=0;i<8;++i){table_->setItem(i+1,0,new QTableWidgetItem(names[i]));auto *check=new PresetCheckBox(table_);check->setObjectName(QString("triggerApply%1").arg(i));checks_.append(check);table_->setCellWidget(i+1,1,check);connect(check,&QCheckBox::toggled,this,[this]{updateOk();});}
@@ -57,7 +58,7 @@ public:
 private:
     int groups()const{int result=0;for(int i=0;i<checks_.size();++i)if(checks_[i]->isEnabled()&&checks_[i]->isChecked())result|=1<<i;return result;}
     void updateOk(){if(buttons_)buttons_->button(QDialogButtonBox::Ok)->setEnabled(groups()!=0);}
-    void selectionChanged(){const int supported=TriggerPresets::supported(engines_->currentIndex());for(int i=0;i<checks_.size();++i){const bool available=supported&(1<<i);checks_[i]->setEnabled(available);checks_[i]->setChecked(available);table_->item(i+1,0)->setForeground(QColor(available?"#8bff00":"#858b86"));const QString reason=!available?tr("No confirmed preset data or native support for this group. Existing settings are preserved."):i==0?tr("Wheel geometry only; keeps capture, RPM limit, polarity and timing reference."):i==3?tr("Sets cylinder count and firing order; keeps wiring. New cylinders remain unassigned."):tr("No validated preset data or native support for this group. Existing settings are preserved.");table_->item(i+1,0)->setToolTip(reason);checks_[i]->setToolTip(reason);}message_->setText(TriggerPresets::description(engines_->currentIndex())+tr(" OK applies selected groups locally; no ECU write."));table_->setCurrentCell(0,0);updateOk();}
+    void selectionChanged(){const int supported=TriggerPresets::supported(engines_->currentIndex());for(int i=0;i<checks_.size();++i){const bool available=supported&(1<<i);checks_[i]->setEnabled(available);checks_[i]->setChecked(available);table_->item(i+1,0)->setForeground(QColor(available?"#8bff00":"#444444"));const QString reason=!available?tr("No confirmed preset data or native support for this group. Existing settings are preserved."):i==0?tr("Wheel geometry only; keeps capture, RPM limit, polarity and timing reference."):i==3?tr("Sets cylinder count and firing order; keeps wiring. New cylinders remain unassigned."):tr("No validated preset data or native support for this group. Existing settings are preserved.");table_->item(i+1,0)->setToolTip(reason);checks_[i]->setToolTip(reason);}message_->setText(TriggerPresets::description(engines_->currentIndex())+tr(" OK applies selected groups locally; no ECU write."));table_->setCurrentCell(0,0);updateOk();}
     void apply(){if(!groups()||!applyRequested)return;QString error;if(!applyRequested(engines_->currentIndex(),groups(),error)){message_->setText(error);return;}accept();}
     QTableWidget *table_=nullptr;QComboBox *engines_=nullptr;QVector<QCheckBox*> checks_;QDialogButtonBox *buttons_=nullptr;QLabel *message_=nullptr;
 };

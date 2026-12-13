@@ -742,7 +742,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *navigationLayout = new QVBoxLayout(navigationPanel);
     navigationLayout->setContentsMargins(4, 4, 4, 4);
     navigationLayout->setSpacing(2);
-    navigationPanel->setStyleSheet("QWidget{background:#080808;} QLineEdit{background:#202020;border:1px solid #424242;padding:3px;}");
+    navigationPanel->setStyleSheet("QWidget{background:#080808;} QLineEdit{background:#f1f1f1;color:#171717;border:1px solid #878787;padding:3px;}");
     auto *navigationSearch = new QLineEdit(navigationPanel);
     navigationSearch->setPlaceholderText(tr("Search settings..."));
     navigationSearch->setClearButtonEnabled(true);
@@ -3027,8 +3027,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             kind==tunuino::SensorKind::Map?"sensorwizard:MAP":
             tunuino::SensorCalibrationCodec::pressure(kind)?"sensorwizard:Pressure":QString{};
         if(wizardKey.isEmpty())continue;
-        if(auto *bar=sensor->findChild<QToolBar*>()){
-            auto *assistant=bar->addAction(tr("Calibration assistant"));
+        if(auto *bar=sensor->findChild<QLabel*>("sensorHeading")){
+            auto *assistant=new QAction(tr("Calibration assistant"),bar);
+            bar->addAction(assistant);
             connect(assistant,&QAction::triggered,this,[=]{(*sensorWizards)[wizardKey]->open();});
         }
     }
@@ -4236,7 +4237,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(aboutAction,&QAction::triggered,this,[this,ecuSelection,ecuOnline] {
         QDialog dialog(this);
         dialog.setWindowTitle(tr("About Tunuino Console"));
-        dialog.setStyleSheet("QDialog { background: #101316; } QLabel { color: #e8eaec; }");
+        dialog.setStyleSheet("QDialog { background: #101010; } QLabel { color: #e8eaec; }");
         dialog.resize(540,320);
         auto *layout = new QVBoxLayout(&dialog);
         layout->setContentsMargins(24,18,24,18);
@@ -4733,7 +4734,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         button->setObjectName("quick_"+key);
         button->setProperty("quickLabel",name);
         button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        button->setStyleSheet("QPushButton{text-align:left;padding:5px 7px;background:#33383e;border:1px solid #454c54;}"
+        button->setStyleSheet("QPushButton{text-align:left;padding:5px 7px;background:#202020;border:1px solid #454545;}"
                               "QPushButton:hover,QPushButton:focus{border-color:#e43131;background:#411616;}");
         quickLayout->addWidget(button);
         connect(button,&QPushButton::clicked,this,[=]{
@@ -4790,7 +4791,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     shortcutHint->setStyleSheet("padding:8px;color:#c0cbd5;");
     auto *savedPages=new QListWidget(shortcutPanel);
     savedPages->setObjectName("savedPages");
-    savedPages->setStyleSheet("QListWidget{border:0;} QListWidget::item{padding:7px 3px;border-bottom:1px solid #44484c;} QListWidget::item:hover{background:#304458;}");
+    savedPages->setStyleSheet("QListWidget{border:0;} QListWidget::item{padding:7px 3px;border-bottom:1px solid #44484c;} QListWidget::item:hover{background:#45211e;}");
     savedPages->setContextMenuPolicy(Qt::CustomContextMenu);
     shortcutLayout->addWidget(shortcutHint);
     shortcutLayout->addWidget(savedPages,1);
