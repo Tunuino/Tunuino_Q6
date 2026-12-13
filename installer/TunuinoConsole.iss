@@ -44,7 +44,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Welcome to Tunuino Console
-WelcomeLabel2=Setup will install Tunuino Console {#AppVersion} on your computer.%n%nClose Tunuino Console before continuing. Choose Next to review the license and installation options, or Cancel to exit.
+WelcomeLabel2=Setup will install Tunuino Console {#AppVersion} on your computer.%n%nPlease close Tunuino Console before continuing. Your device firmware will not be changed by this installation.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
