@@ -106,6 +106,9 @@
 #include <QCoreApplication>
 #include <QPlainTextEdit>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QXmlStreamReader>
+#include <QXmlStreamWriter>
 #include <QScrollBar>
 #include <QStringList>
 #include <QMap>
@@ -427,6 +430,24 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Engine settings",{QString::fromUtf8(u8"Definições do motor"),QString::fromUtf8(u8"Motoreinstellungen")}},
+        {"Manual firmware update",{QString::fromUtf8(u8"Atualização manual do firmware"),QString::fromUtf8(u8"Manuelles Firmware-Update")}},
+        {"Tunuino settings",{QString::fromUtf8(u8"Definições da Tunuino"),QString::fromUtf8(u8"Tunuino-Einstellungen")}},
+        {"Tunuino update",{QString::fromUtf8(u8"Atualização da Tunuino"),QString::fromUtf8(u8"Tunuino-Update")}},
+        {"Panel refresh",{QString::fromUtf8(u8"Intervalo de atualização do painel"),QString::fromUtf8(u8"Anzeigeintervall")}},
+        {"Menu and live data text",{QString::fromUtf8(u8"Texto dos menus e dados em tempo real"),QString::fromUtf8(u8"Menü- und Live-Datenschrift")}},
+        {"Live display units",{QString::fromUtf8(u8"Unidades dos painéis em tempo real"),QString::fromUtf8(u8"Einheiten der Live-Anzeige")}},
+        {"Temperature",{QString::fromUtf8(u8"Temperatura"),QString::fromUtf8(u8"Temperatur")}},
+        {"Pressure",{QString::fromUtf8(u8"Pressão"),QString::fromUtf8(u8"Druck")}},
+        {"Preferences (XML)",{QString::fromUtf8(u8"Preferências (XML)"),QString::fromUtf8(u8"Einstellungen (XML)")}},
+        {"Import XML...",{QString::fromUtf8(u8"Importar XML..."),QString::fromUtf8(u8"XML importieren...")}},
+        {"Export XML...",{QString::fromUtf8(u8"Exportar XML..."),QString::fromUtf8(u8"XML exportieren...")}},
+        {"Cannot save preferences",{QString::fromUtf8(u8"Erro ao guardar as preferências"),QString::fromUtf8(u8"Speichern fehlgeschlagen")}},
+        {"Preferences saved",{QString::fromUtf8(u8"Preferências guardadas"),QString::fromUtf8(u8"Einstellungen gespeichert")}},
+        {"Invalid preferences file",{QString::fromUtf8(u8"Ficheiro de preferências inválido"),QString::fromUtf8(u8"Ungültige Einstellungsdatei")}},
+        {"Press Apply to confirm",{QString::fromUtf8(u8"Clique em Aplicar para confirmar"),QString::fromUtf8(u8"Mit Übernehmen bestätigen")}},
+        {"Cancel",{QString::fromUtf8(u8"Cancelar"),QString::fromUtf8(u8"Abbrechen")}},
+        {"Opening this page disconnects the ECU. Continue?",{QString::fromUtf8(u8"Abrir esta página desliga a comunicação com a ECU. Continuar?"),QString::fromUtf8(u8"Beim Öffnen wird die ECU-Verbindung getrennt. Fortfahren?")}},
         {"Anti-lag",{QString::fromUtf8(u8"Anti-lag"),QString::fromUtf8(u8"Anti-Lag")}},
         {"Launch control",{QString::fromUtf8(u8"Controlo de arranque"),QString::fromUtf8(u8"Startregelung")}},
         {"Rolling launch",{QString::fromUtf8(u8"Arranque em movimento"),QString::fromUtf8(u8"Rollender Start")}},
@@ -2968,7 +2989,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         dfuStatus->setText(tr("Native DFU detection is available on Windows only."));
 #endif
     });
-    // Firmware is accessed exclusively from the top menu.
+    // The menu and Configuration share the same firmware page.
     // Keep its widget as a hidden tab page to preserve the existing DFU controls.
     tabs->addTab(firmwarePage, tr("Firmware"));
     const int firmwareTabIndex = tabs->indexOf(firmwarePage);
@@ -4272,7 +4293,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *openFirmware = ecuMenu->addAction(tr("Firmware / USB DFU"));
     connect(openFirmware, &QAction::triggered, this, [=]() {
         if (writer->busy() || *writePending) return;
-        openSettingsPage(5);
+        if(!ecuSelection->proteus() || *readBusy || *validationPending || *toolBusy)return;
+        if(session->isOpen() && QMessageBox::question(this,uiText("Manual firmware update"),
+            uiText("Opening this page disconnects the ECU. Continue?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        openSettingsPage(firmwareTabIndex);
         session->close();
     });
     auto *dfuInfo = ecuMenu->addAction(tr("USB DFU status / instructions"));
@@ -4860,9 +4884,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     tuneTree->setExpandsOnDoubleClick(false);
     tuneTree->setContextMenuPolicy(Qt::CustomContextMenu);
     tuneTree->setItemDelegate(new ConsoleTreeLabels(tuneTree,consoleWords));
-    tuneTree->setStyleSheet("QTreeWidget{background:#191919;color:white;font:9pt 'Segoe UI';border:1px solid #aa2121;border-radius:4px;padding:3px;}"
-        "QTreeWidget::item{padding:0 2px;min-height:18px;} QTreeWidget::item:hover{background:#402020;}"
-        "QTreeWidget::item:selected{background:#920d12;color:white;} QTreeWidget::item:disabled{color:#969696;}");
     navigationLayout->addWidget(tuneTree,1);
     navigationLayout->addWidget(navigationSearch);
     const auto section=[=](const QString &name){
@@ -4886,8 +4907,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *tuneStart=section("Start");
     tuneTree->setCurrentItem(tuneStart);
     auto *setupRoot=section("Configuration");
-    addPageLink(setupRoot,findPage("io.configuration"));
     addGroup(setupRoot,engineCategory);
+    for(int i=0;i<setupRoot->childCount();++i)
+        if(setupRoot->child(i)->text(0)=="Engine and cylinders")setupRoot->child(i)->setText(0,"Engine settings");
+    addPageLink(setupRoot,findPage("io.configuration"));
+    auto *panelOptions=new QAction(this);
+    panelOptions->setObjectName("consoleSettingsAction");
+    const auto configLink=[=](const QString &title){
+        auto *item=new QTreeWidgetItem(setupRoot,QStringList{title});
+        item->setData(0,Qt::UserRole+8,true);
+        return item;
+    };
+    auto *manualUpdate=configLink("Manual firmware update");
+    auto *preferencesEntry=configLink("Tunuino settings");
+    auto *consoleUpdate=configLink("Tunuino update");
+    setupRoot->setExpanded(true);
     auto *limitsRoot=section("Limits");
     addGroup(limitsRoot,protection);
     for(const auto &key:{"ignition.limit","fuel.guard","fuel.cut"})addPageLink(limitsRoot,findPage(key));
@@ -4909,9 +4943,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     unavailable(speedRoot,{"Gear setup","Wheel setup","Speed limiter","Distance counters","Traction control","Target slip"});
     auto *canRoot=section("CAN Bus");
     unavailable(canRoot,{"CAN Bus settings","CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});
-    sportRoot->setExpanded(true);
-    speedRoot->setExpanded(true);
-    canRoot->setExpanded(true);
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
@@ -4982,7 +5013,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const auto tuneAvailability=[=]{
         for(QTreeWidgetItemIterator it(tuneTree);*it;++it){
             auto *item=*it;
-            if(item==tuneStart || item->childCount())continue;
+            if(item==tuneStart || item->childCount() || item->data(0,Qt::UserRole+8).toBool())continue;
             const bool missing=item->data(0,Qt::UserRole+7).toBool() || !item->data(0,Qt::UserRole).isValid();
             item->setDisabled(missing);
             item->setToolTip(0,missing?uiText("Unavailable in this version"):
@@ -4991,6 +5022,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     };
     const auto launchTunePage=[=](QTreeWidgetItem *entry,int){
         if(!entry || entry->isDisabled())return;
+        if(entry==preferencesEntry){panelOptions->trigger();return;}
+        if(entry==consoleUpdate){checkUpdates->trigger();return;}
+        if(entry==manualUpdate && ecuSelection->proteus()){openFirmware->trigger();return;}
         if(entry==tuneStart || (!entry->childCount() && !ecuSelection->proteus())){
             refreshStart();home->show();home->raise();homeChoice->setFocus();return;
         }
@@ -5110,10 +5144,24 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     windowMenu->addAction(stripDock->toggleViewAction());
     stripDock->toggleViewAction()->setEnabled(true);
     setCorner(Qt::BottomLeftCorner,Qt::BottomDockWidgetArea);
+    const auto panelReading=[=](int index)->QString{
+        const auto raw=liveReadings->at(index)->text();
+        bool ok=false;
+        double n=raw.section(' ',0,0).toDouble(&ok);
+        if(!ok)return raw;
+        if((index==4 || index==5) && raw.endsWith(" C") && gridHost->property("temperature").toString()=="F")
+            return QString::number(n*1.8+32,'f',1)+QStringLiteral(" F");
+        if(index==2 && raw.endsWith(" kPa")){
+            const auto unit=gridHost->property("pressure").toString();
+            if(unit=="bar")return QString::number(n/100,'f',3)+" bar";
+            if(unit=="psi")return QString::number(n*0.145037738,'f',2)+" psi";
+        }
+        return raw;
+    };
     const auto refreshSummary=[=]{
         const bool current=ecuSelection->proteus() && *ecuOnline && sampleAge->isValid() && sampleAge->elapsed()<3000;
         for(int i=0;i<summaryValues.size();++i){
-            const auto v=current?liveReadings->at(i)->text():QString();
+            const auto v=current?panelReading(i):QString();
             const bool valid=!v.isEmpty() && v!="Unavailable" && v!="No telemetry";
             summaryValues[i]->setText(valid?v:QString::fromUtf8(u8"\u2014"));
             summaryValues[i]->setToolTip(valid?v:uiText("Unavailable"));
@@ -5126,7 +5174,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const int order[]={0,2,3,1,4,5,6};
         for(int i=0;i<metrics.size();++i){
             QString value=dash;
-            if(fresh && i<7)value=liveReadings->at(order[i])->text();
+            if(fresh && i<7)value=panelReading(order[i]);
             if(fresh && i==7 && ecuIdentity->size()==32)
                 value=QString("%1.%2.%3").arg(quint8(ecuIdentity->at(13))).arg(quint8(ecuIdentity->at(14))).arg(quint8(ecuIdentity->at(15)));
             if(i==8)value=connectionBadge->text();
@@ -5290,6 +5338,110 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             applyLanguage();
         });
     }
+    const auto applyPanelOptions=[=]{
+        QSettings prefs;
+        const auto speed=prefs.value("panel/interval","500").toString();
+        diagTimer->setInterval(speed=="250"?250:speed=="1000"?1000:500);
+        const auto size=prefs.value("panel/text","10").toString();
+        const int points=size=="9"?9:size=="11"?11:10;
+        tuneTree->setStyleSheet(QString("QTreeWidget{background:#202020;color:white;font:%1pt 'Segoe UI';border:1px solid #bf2922;border-radius:4px;padding:3px;}"
+            "QTreeWidget::item{padding:1px 3px;min-height:19px;} QTreeWidget::item:hover{background:#402020;}"
+            "QTreeWidget::item:selected{background:#ce321c;color:white;} QTreeWidget::item:disabled{color:#969696;}").arg(points));
+        gridHost->setStyleSheet(QString("#TelemetryGrid{background:#181818;border:1px solid #ae1717;border-radius:4px;}"
+            "QLabel{background:transparent;color:#eee;font-size:%1pt;}").arg(points));
+        gridHost->setProperty("pressure",prefs.value("panel/pressure","kPa"));
+        gridHost->setProperty("temperature",prefs.value("panel/temperature","C"));
+        refreshSummary();
+        updateShelf();
+    };
+    applyPanelOptions();
+    connect(panelOptions,&QAction::triggered,this,[=]{
+        QDialog dialog(this);
+        dialog.setObjectName("consolePreferences");
+        dialog.setWindowTitle(uiText("Tunuino settings"));
+        dialog.setMinimumWidth(470);
+        dialog.setStyleSheet("QDialog{background:#181818;color:white;} QGroupBox{border:1px solid #cc3028;border-radius:5px;margin-top:10px;padding:12px 8px 6px;color:white;}"
+            "QGroupBox::title{subcontrol-origin:margin;left:10px;padding:0 6px;background:#181818;}"
+            "QLabel{color:white;} QComboBox{background:#eee;color:#161616;padding:3px;min-width:145px;} QComboBox QAbstractItemView{background:#eee;color:#161616;}");
+        auto *layout=new QVBoxLayout(&dialog);
+        const auto group=[&](QString title){
+            auto *box=new QGroupBox(title,&dialog);
+            layout->addWidget(box);
+            auto *form=new QFormLayout(box);
+            form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+            return form;
+        };
+        QMap<QString,QComboBox*> fields;
+        QSettings prefs;
+        const auto field=[&](QFormLayout *form,QString name,QString key,QStringList values,QStringList labels,QString current){
+            auto *combo=new QComboBox(&dialog);
+            combo->setObjectName("preference_"+key);
+            for(int i=0;i<values.size();++i)combo->addItem(labels.value(i,values[i]),values[i]);
+            combo->setCurrentIndex(qMax(0,combo->findData(current)));
+            form->addRow(name,combo);
+            fields.insert(key,combo);
+        };
+        auto *general=group(uiText("Tunuino settings"));
+        field(general,uiText("Language"),"language",{"en","pt","de"},{"English",QString::fromUtf8(u8"Português"),"Deutsch"},consoleWords->code);
+        field(general,uiText("Panel refresh"),"interval",{"250","500","1000"},{"250 ms","500 ms","1000 ms"},prefs.value("panel/interval","500").toString());
+        field(general,uiText("Menu and live data text"),"text",{"9","10","11"},{"9 pt","10 pt","11 pt"},prefs.value("panel/text","10").toString());
+        auto *units=group(uiText("Live display units"));
+        field(units,uiText("Temperature"),"temperature",{"C","F"},{QString::fromUtf8(u8"°C"),QString::fromUtf8(u8"°F")},gridHost->property("temperature").toString());
+        field(units,uiText("Pressure"),"pressure",{"kPa","bar","psi"},{},gridHost->property("pressure").toString());
+        auto *files=group(uiText("Preferences (XML)"));
+        auto *read=new QPushButton(uiText("Import XML..."));
+        auto *save=new QPushButton(uiText("Export XML..."));
+        files->addRow(read,save);
+        auto *status=new QLabel(&dialog);
+        layout->addWidget(status);
+        connect(save,&QPushButton::clicked,&dialog,[&]{
+            auto path=QFileDialog::getSaveFileName(&dialog,save->text(),"Tunuino.xml","XML (*.xml)");
+            if(path.isEmpty())return;
+            QSaveFile out(path);
+            status->setText(uiText("Cannot save preferences"));
+            if(!out.open(QIODevice::WriteOnly))return;
+            QXmlStreamWriter xml(&out);
+            xml.writeStartDocument();
+            xml.writeStartElement("TunuinoPanel");
+            for(auto it=fields.cbegin();it!=fields.cend();++it)xml.writeAttribute(it.key(),it.value()->currentData().toString());
+            xml.writeEndElement();xml.writeEndDocument();
+            if(!xml.hasError() && out.commit())status->setText(uiText("Preferences saved"));
+        });
+        connect(read,&QPushButton::clicked,&dialog,[&]{
+            const auto path=QFileDialog::getOpenFileName(&dialog,read->text(),QString(),"XML (*.xml)");
+            if(path.isEmpty())return;
+            QFile in(path);
+            status->setText(uiText("Invalid preferences file"));
+            if(!in.open(QIODevice::ReadOnly)||in.size()>8192)return;
+            QXmlStreamReader xml(&in);
+            QMap<QString,int> indices;
+            while(!xml.atEnd()){
+                xml.readNext();
+                if(xml.isDTD() || (xml.isCharacters() && !xml.isWhitespace()))return;
+                if(!xml.isStartElement())continue;
+                if(!indices.isEmpty() || xml.name().toString()!="TunuinoPanel" || xml.attributes().size()!=fields.size())return;
+                for(auto it=fields.cbegin();it!=fields.cend();++it){
+                    int index=it.value()->findData(xml.attributes().value(it.key()).toString());
+                    if(index<0)return;
+                    indices.insert(it.key(),index);
+                }
+            }
+            if(xml.hasError() || indices.size()!=fields.size())return;
+            for(auto it=indices.cbegin();it!=indices.cend();++it)fields[it.key()]->setCurrentIndex(it.value());
+            status->setText(uiText("Press Apply to confirm"));
+        });
+        auto *buttons=new QDialogButtonBox(&dialog);
+        buttons->addButton(pickerApply->text(),QDialogButtonBox::AcceptRole);
+        buttons->addButton(uiText("Cancel"),QDialogButtonBox::RejectRole);
+        layout->addWidget(buttons);
+        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        if(dialog.exec()!=QDialog::Accepted)return;
+        for(auto it=fields.cbegin();it!=fields.cend();++it)
+            if(it.key()!="language")prefs.setValue("panel/"+it.key(),it.value()->currentData());
+        if(auto *action=languageMenu->findChild<QAction*>("language_"+fields["language"]->currentData().toString()))action->trigger();
+        applyPanelOptions();
+    });
     applyLanguage();
     autoConnection->start();
     statusBar()->showMessage(tr("Select the project ECU first. The other ECU remains locked."));
