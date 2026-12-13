@@ -46,6 +46,7 @@
 #include <QAction>
 #include <QFileDialog>
 #include <QTimer>
+#include <QDialog>
 #include <QElapsedTimer>
 #include <QTest>
 #include "ui/CalibrationAppearance.h"
@@ -113,6 +114,27 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *indexTab=window.findChild<QPushButton*>("tuneMode");
     CHECK(indexTree && indexTab && indexTab->isChecked() && !indexTree->isHidden());
     CHECK(indexTree->topLevelItemCount()==15);
+    {
+        auto *config=indexTree->topLevelItem(1);
+        CHECK(config->isExpanded());
+        const int n=config->childCount();
+        CHECK(n>=3 && config->child(n-3)->text(0)=="Manual firmware update");
+        CHECK(config->child(n-1)->text(0)=="Tunuino update");
+        CHECK(config->child(n-2)->text(0)=="Tunuino settings" && !config->child(n-2)->isDisabled());
+        bool inspected=false;
+        QTimer::singleShot(0,&window,[&]{
+            auto *dialog=window.findChild<QDialog*>("consolePreferences");
+            CHECK(dialog);
+            for(const auto &key:QStringList{"language","interval","text","pressure","temperature"}){
+                auto *box=dialog->findChild<QComboBox*>("preference_"+key);
+                CHECK(box && box->count()>=2);
+            }
+            inspected=true;
+            dialog->reject();
+        });
+        indexTree->itemClicked(config->child(n-2),0);
+        CHECK(inspected && ecuSelection->proteus());
+    }
     CHECK(indexTree->topLevelItem(0)->text(0)=="Start");
     CHECK(indexTree->topLevelItem(3)->text(0)=="Fuel");
     CHECK(indexTree->topLevelItem(3)->child(0)->data(0,Qt::UserRole).toString()=="page/0");
