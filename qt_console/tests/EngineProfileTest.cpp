@@ -16,7 +16,7 @@
 #include <QTest>
 #include <QTimer>
 #include <QMessageBox>
-#include <QToolBar>
+#include <QAction>
 #include <iostream>
 #include <cstdlib>
 #define CHECK(x) do{if(!(x)){std::cerr<<"Failed: "<<#x<<" line "<<__LINE__<<std::endl;std::exit(1);}}while(false)
@@ -71,7 +71,11 @@ int main(int argc,char **argv){QApplication app(argc,argv);QByteArray header(256
     CHECK(!widget.findChild<QScrollArea*>("engineProfileScroll")->isHidden());
     ParameterWidget defaults(firing);defaults.load(calibrated,aux,identity,2);defaults.setAvailable(true);
     QTimer::singleShot(0,&defaults,[]{for(auto *window:QApplication::topLevelWidgets())if(auto *box=qobject_cast<QMessageBox*>(window))box->button(QMessageBox::Yes)->click();});
-    defaults.findChild<QToolBar*>("parameterToolbar")->actions()[2]->trigger();bool defaultsWritten=false;defaults.writeRequested=[&](int,const QByteArray &result,const QByteArray&){defaultsWritten=true;CHECK(result.mid(130,8)==calibrated.mid(130,8)&&result[155]==0);};defaults.save();CHECK(defaultsWritten);
+    auto *heading=defaults.findChild<QWidget*>("parameterSection");
+    CHECK(heading && heading->actions().size()==4);
+    auto *restore=heading->actions().at(2);
+    CHECK(restore->text()=="Restore to defaults");
+    restore->trigger();bool defaultsWritten=false;defaults.writeRequested=[&](int,const QByteArray &result,const QByteArray&){defaultsWritten=true;CHECK(result.mid(130,8)==calibrated.mid(130,8)&&result[155]==0);};defaults.save();CHECK(defaultsWritten);
     // Unrelated auxiliary calibration updates can rebase the draft safely.
     const auto newAux=Codec::featureDefaults(Codec::tpsDefaults());widget.load(built,newAux,identity,3);CHECK(widget.findChild<QPushButton*>("parameterSave")->isEnabled());
     // A changed ECU profile cannot silently overwrite local drafts.
