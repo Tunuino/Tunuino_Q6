@@ -88,13 +88,15 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     for(auto *w:window.findChild<QMdiArea*>()->subWindowList())CHECK(!w->isEnabled()&&w->isHidden());
     const auto selectionPreview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!selectionPreview.isEmpty())CHECK(window.grab().save(selectionPreview+"-select-first.png"));
     auto *boardChoice=ecuSelection->findChild<QComboBox*>("projectEcuChoice");CHECK(boardChoice);
-    CHECK(window.menuBar()->cornerWidget(Qt::TopRightCorner)==ecuSelection);
+    auto *cornerLogo=qobject_cast<QLabel*>(window.menuBar()->cornerWidget(Qt::TopRightCorner));
+    CHECK(cornerLogo && !cornerLogo->pixmap().isNull());
+    CHECK(!ecuSelection->isVisible() && !boardChoice->isVisible());
     auto *applyTarget=ecuSelection->findChild<QPushButton*>("projectEcuApply");
-    CHECK(applyTarget && !applyTarget->isEnabled());
+    CHECK(applyTarget && !applyTarget->isVisible() && !applyTarget->isEnabled());
     auto *startChoice=window.findChild<QComboBox*>("startEcuChoice");
     auto *startApply=window.findChild<QPushButton*>("startEcuApply");
     auto *startPins=window.findChild<QPushButton*>("startPinout");
-    CHECK(startChoice && startApply && startPins && startChoice->isVisible());
+    CHECK(startChoice && startApply && startPins && startChoice->isVisible() && startApply->isVisible());
     startChoice->setCurrentIndex(startChoice->findData("Proteus"));
     CHECK(boardChoice->currentData()=="Proteus" && startApply->isEnabled());
     CHECK(ecuSelection->selected().isEmpty() && applyTarget->isEnabled());
