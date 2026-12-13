@@ -241,6 +241,8 @@ public:
         area_->viewport()->installEventFilter(this);
     }
     void watch(QMdiSubWindow *window) {
+        window->setWindowFlags(Qt::SubWindow | Qt::FramelessWindowHint);
+        window->setStyleSheet("QMdiSubWindow{background:#090909;border:0;}");
         window->installEventFilter(this);
         windows_.append(window);
     }
@@ -248,7 +250,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override {
         if (event->type() == QEvent::Resize && watched == area_->viewport()) {
             QTimer::singleShot(0, this, [this]() { for (const auto &w : windows_) clamp(w.data()); });
-        } else if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+        } else if (event->type() == QEvent::Show || event->type() == QEvent::Move || event->type() == QEvent::Resize) {
             if (auto *w = qobject_cast<QMdiSubWindow *>(watched)) clamp(w);
         }
         return QObject::eventFilter(watched, event);
@@ -259,12 +261,7 @@ private:
         const QRect bounds = area_->viewport()->rect();
         if (bounds.isEmpty()) return;
         adjusting_ = true;
-        if (w->width() > bounds.width() || w->height() > bounds.height())
-            w->resize(qMin(w->width(), bounds.width()), qMin(w->height(), bounds.height()));
-        const QPoint p = w->pos();
-        const QPoint bounded(qBound(0, p.x(), qMax(0, bounds.width() - w->width())),
-                             qBound(0, p.y(), qMax(0, bounds.height() - w->height())));
-        if (p != bounded) w->move(bounded);
+        if(w->geometry()!=bounds)w->setGeometry(bounds);
         adjusting_ = false;
     }
     QMdiArea *area_;
@@ -711,11 +708,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             tabs->removeTab(index);
             page->setParent(nullptr);
             tabs->insertTab(index, new QWidget(tabs), title);
-            auto *window = workspace->addSubWindow(page);tunuino::CalibrationAppearance::frame(window);
+            auto *window = workspace->addSubWindow(page);
             window->setWindowTitle(title);window->setProperty("desktopWindowId",QString("settings:%1").arg(index));
-            window->setWindowFlags(Qt::SubWindow | Qt::WindowTitleHint |
-                                   Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
-                                   Qt::WindowCloseButtonHint);
             window->setAttribute(Qt::WA_DeleteOnClose, false);
             window->resize(1000, 740);
             existing = window;
@@ -1550,11 +1544,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     fuelWorkspace->addWidget(fuelGridPanel, 1);
     auto *fuelSurface = new MapSurfacePreview(maps, fuelPage);
     // The 3D graph has its own MDI window; the table remains independently visible.
-    auto *fuelGraphSubWindow = workspace->addSubWindow(fuelSurface);tunuino::CalibrationAppearance::frame(fuelGraphSubWindow);
+    auto *fuelGraphSubWindow = workspace->addSubWindow(fuelSurface);
     fuelGraphSubWindow->setWindowTitle(tr("Fuel | 3D Graph"));
-    fuelGraphSubWindow->setWindowFlags(Qt::SubWindow | Qt::WindowTitleHint |
-                                      Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
-                                      Qt::WindowCloseButtonHint);
     fuelGraphSubWindow->setAttribute(Qt::WA_DeleteOnClose, false);
     fuelGraphSubWindow->resize(450, 420);
     *fuelGraphWindow = fuelGraphSubWindow;
@@ -1676,11 +1667,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     ignitionWorkspace->addWidget(ignitionGridPanel, 1);
     auto *ignitionSurface = new MapSurfacePreview(ignitionMap, ignitionPage);
     // The 3D graph has its own MDI window; the table remains independently visible.
-    auto *ignitionGraphSubWindow = workspace->addSubWindow(ignitionSurface);tunuino::CalibrationAppearance::frame(ignitionGraphSubWindow);
+    auto *ignitionGraphSubWindow = workspace->addSubWindow(ignitionSurface);
     ignitionGraphSubWindow->setWindowTitle(tr("Ignition | 3D Graph"));
-    ignitionGraphSubWindow->setWindowFlags(Qt::SubWindow | Qt::WindowTitleHint |
-                                      Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
-                                      Qt::WindowCloseButtonHint);
     ignitionGraphSubWindow->setAttribute(Qt::WA_DeleteOnClose, false);
     ignitionGraphSubWindow->resize(450, 420);
     *ignitionGraphWindow = ignitionGraphSubWindow;
@@ -1780,10 +1768,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     afrRpmLabel->setStyleSheet(QStringLiteral("font-weight: 600; color: #e69a32;"));
     afrGridLayout->addWidget(afrRpmLabel);
     auto *afrSurface = new MapSurfacePreview(afrMap, afrPage);
-    auto *afrGraphWindow = workspace->addSubWindow(afrSurface);*afrGraphWindowRef=afrGraphWindow;tunuino::CalibrationAppearance::frame(afrGraphWindow);
+    auto *afrGraphWindow = workspace->addSubWindow(afrSurface);*afrGraphWindowRef=afrGraphWindow;
     afrGraphWindow->setWindowTitle(tr("AFR Target | 3D Graph"));
-    afrGraphWindow->setWindowFlags(Qt::SubWindow | Qt::WindowTitleHint |
-        Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
     afrGraphWindow->setAttribute(Qt::WA_DeleteOnClose, false);
     afrGraphWindow->resize(450, 420);
     boundsGuard->watch(afrGraphWindow);
@@ -1894,7 +1880,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     vvtFoot->setWordWrap(true);
     vvtMap->setToolTip(vvtFoot->text());vvtFoot->hide();
     vvtMap->setProperty("rpmGrid",QVariant::fromValue(static_cast<QObject*>(vvtRpmValues)));vvtMap->setObjectName("vvtTargetTable");vvtRpmValues->setObjectName("vvtTargetRpm");
-    auto *vvtTableWindow=workspace->addSubWindow(vvtPage);tunuino::CalibrationAppearance::frame(vvtTableWindow);
+    auto *vvtTableWindow=workspace->addSubWindow(vvtPage);
     vvtTableWindow->setWindowTitle(tr("CAM 1 - CAM1 angle 1 [°]"));vvtTableWindow->setProperty("desktopWindowId","parameter:vvt.table");
     vvtTableWindow->setAttribute(Qt::WA_DeleteOnClose,false);vvtTableWindow->resize(1000,740);boundsGuard->watch(vvtTableWindow);vvtTableWindow->hide();
 
@@ -1997,7 +1983,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     camSecondFoot->setWordWrap(true);
     camSecondMap->setToolTip(camSecondFoot->text());camSecondFoot->hide();
     camSecondMap->setProperty("rpmGrid",QVariant::fromValue(static_cast<QObject*>(camSecondRpmValues)));camSecondMap->setObjectName("vvtTargetTable2");camSecondRpmValues->setObjectName("vvtTargetRpm2");
-    auto *camSecondTableWindow=workspace->addSubWindow(camSecondPage);tunuino::CalibrationAppearance::frame(camSecondTableWindow);
+    auto *camSecondTableWindow=workspace->addSubWindow(camSecondPage);
     camSecondTableWindow->setWindowTitle(tr("CAM 1 - CAM1 angle 2 [°]"));camSecondTableWindow->setProperty("desktopWindowId","parameter:vvt.table2");
     auto *camTwoPage = new QWidget();
     auto *camTwoLayout = new QVBoxLayout(camTwoPage);
@@ -2098,7 +2084,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     camTwoFoot->setWordWrap(true);
     camTwoMap->setToolTip(camTwoFoot->text());camTwoFoot->hide();
     camTwoMap->setProperty("rpmGrid",QVariant::fromValue(static_cast<QObject*>(camTwoRpmValues)));camTwoMap->setObjectName("cam2TargetTable");camTwoRpmValues->setObjectName("cam2TargetRpm");
-    auto *camTwoTableWindow=workspace->addSubWindow(camTwoPage);tunuino::CalibrationAppearance::frame(camTwoTableWindow);
+    auto *camTwoTableWindow=workspace->addSubWindow(camTwoPage);
     camTwoTableWindow->setWindowTitle(tr("CAM 2 - CAM2 angle 1 [°]"));camTwoTableWindow->setProperty("desktopWindowId","parameter:vvt.cam2.table");
     camTwoTableWindow->setAttribute(Qt::WA_DeleteOnClose,false);camTwoTableWindow->resize(1000,740);boundsGuard->watch(camTwoTableWindow);camTwoTableWindow->hide();
 
@@ -2201,7 +2187,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     camTwoSecondFoot->setWordWrap(true);
     camTwoSecondMap->setToolTip(camTwoSecondFoot->text());camTwoSecondFoot->hide();
     camTwoSecondMap->setProperty("rpmGrid",QVariant::fromValue(static_cast<QObject*>(camTwoSecondRpmValues)));camTwoSecondMap->setObjectName("cam2TargetTable2");camTwoSecondRpmValues->setObjectName("cam2TargetRpm2");
-    auto *camTwoSecondTableWindow=workspace->addSubWindow(camTwoSecondPage);tunuino::CalibrationAppearance::frame(camTwoSecondTableWindow);
+    auto *camTwoSecondTableWindow=workspace->addSubWindow(camTwoSecondPage);
     camTwoSecondTableWindow->setWindowTitle(tr("CAM 2 - CAM2 angle 2 [°]"));camTwoSecondTableWindow->setProperty("desktopWindowId","parameter:vvt.cam2.table2");
     camTwoSecondTableWindow->setAttribute(Qt::WA_DeleteOnClose,false);camTwoSecondTableWindow->resize(1000,740);boundsGuard->watch(camTwoSecondTableWindow);camTwoSecondTableWindow->hide();
     camSecondTableWindow->setAttribute(Qt::WA_DeleteOnClose,false);camSecondTableWindow->resize(1000,740);boundsGuard->watch(camSecondTableWindow);camSecondTableWindow->hide();
@@ -2221,11 +2207,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         auto *openMap = new QPushButton(tr("Show %1").arg(mapTitles.at(index)), placeholder);
         placeholderLayout->addWidget(openMap, 0, Qt::AlignCenter);
         tabs->insertTab(index, placeholder, mapTitles.at(index));
-        auto *window = workspace->addSubWindow(page);tunuino::CalibrationAppearance::frame(window);
+        auto *window = workspace->addSubWindow(page);
         window->setWindowTitle(mapTitles.at(index));
-        window->setWindowFlags(Qt::SubWindow | Qt::WindowTitleHint |
-                               Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
-                               Qt::WindowCloseButtonHint);
         window->setAttribute(Qt::WA_DeleteOnClose, false);
         window->resize(1000, 740);
         window->move(35 + index * 35, 35 + index * 35);
@@ -2433,7 +2416,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *triggerWizard=new tunuino::TriggerWizard;
     auto *outputTestTool=new tunuino::OutputTestWidget;
     auto *autotuneTool=new tunuino::AutotuneWidget;
-    const auto toolWindow=[=](QWidget *widget,const QString &title){auto *window=workspace->addSubWindow(widget);tunuino::CalibrationAppearance::frame(window);window->setWindowTitle(title);window->setAttribute(Qt::WA_DeleteOnClose,false);window->resize(900,640);boundsGuard->watch(window);window->hide();return window;};
+    const auto toolWindow=[=](QWidget *widget,const QString &title){auto *window=workspace->addSubWindow(widget);window->setWindowTitle(title);window->setAttribute(Qt::WA_DeleteOnClose,false);window->resize(900,640);boundsGuard->watch(window);window->hide();return window;};
     auto *serviceWindow=toolWindow(serviceTool,tr("ECU information and Logbook"));
     auto *scopeWindow=toolWindow(scopeTool,tr("Scope"));auto *outputTestWindow=toolWindow(outputTestTool,tr("Test outputs"));auto *autotuneWindow=toolWindow(autotuneTool,autotuneTool->windowTitle());
     const auto showTool=[=](QMdiSubWindow *window){if(!ecuSelection->proteus())return;window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
@@ -2444,9 +2427,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     tools->openServiceData=[=](int page){showTool(serviceWindow);serviceTool->showPage(page);};
     tools->openScope=[=]{showTool(scopeWindow);};tools->openOutputTest=[=]{showTool(outputTestWindow);};tools->openAutotune=[=]{openAutotune(true);};
     auto *tuneDisplay=new tunuino::TuneDisplayWidget;
-    auto *tuneSubWindow=workspace->addSubWindow(tuneDisplay);tunuino::CalibrationAppearance::frame(tuneSubWindow);
+    auto *tuneSubWindow=workspace->addSubWindow(tuneDisplay);
     tuneSubWindow->setWindowTitle(tr("Tune Display"));
-    tuneSubWindow->setWindowFlags(Qt::SubWindow|Qt::WindowTitleHint|Qt::WindowSystemMenuHint|Qt::WindowMinMaxButtonsHint|Qt::WindowCloseButtonHint);
     tuneSubWindow->setAttribute(Qt::WA_DeleteOnClose,false);const int gaugeWidths[]={600,780,1020};tuneSubWindow->resize(gaugeWidths[qBound(0,tunuino::option("gaugeSize",1),2)],560);
     *tuneWindow=tuneSubWindow;boundsGuard->watch(tuneSubWindow);tuneSubWindow->hide();
 
@@ -5010,6 +4992,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
     connect(workspace,&QMdiArea::subWindowActivated,home,[=](QMdiSubWindow *w){
         home->setVisible(!w);if(!w)refreshStart();
+        if(w && w->widget()!=firmwarePage && firmwarePage->isVisible())
+            if(auto *page=qobject_cast<QMdiSubWindow*>(firmwarePage->parentWidget()))page->hide();
     });
     connect(diagTimer,&QTimer::timeout,home,[=]{if(home->isVisible())refreshStart();});
     refreshStart();
@@ -5030,6 +5014,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(entry==consoleUpdate){checkUpdates->trigger();return;}
         if(entry==manualUpdate && ecuSelection->proteus()){openFirmware->trigger();return;}
         if(entry==tuneStart || (!entry->childCount() && !ecuSelection->proteus())){
+            if(firmwarePage->isVisible())
+                if(auto *page=qobject_cast<QMdiSubWindow*>(firmwarePage->parentWidget()))page->hide();
             refreshStart();home->show();home->raise();homeChoice->setFocus();return;
         }
         if(!entry->childCount())home->hide();

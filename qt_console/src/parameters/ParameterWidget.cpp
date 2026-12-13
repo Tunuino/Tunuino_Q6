@@ -42,8 +42,9 @@ namespace {bool connectorField(const ParameterBlock &b,const ParameterField &f){
 ParameterWidget::ParameterWidget(ParameterBlock block,QWidget *parent):QWidget(parent),block_(std::move(block)){
     setObjectName(block_.key);auto *layout=new QVBoxLayout(this);layout->setContentsMargins(4,4,4,4);layout->setSpacing(3);
     auto *toolbar=new QToolBar(this);toolbar->setObjectName("parameterToolbar");toolbar->setIconSize(QSize(24,24));
-    auto *open=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Open),tr("Open parameters"));auto *store=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Save),tr("Save parameters"));auto *reset=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Defaults),tr("Restore to defaults"));auto *help=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Help),tr("Help"));toolbar->insertSeparator(help);toolbar->setStyleSheet("QToolBar{background:#1d2022;border:1px solid #a0a19a;padding:1px;spacing:2px;}QToolButton{padding:1px;border:0;min-width:26px;min-height:26px;}QToolButton:hover{background:#0078d7;}");layout->addWidget(toolbar);
-    auto *section=new QLabel(block_.title.section(" - ",-1),this);section->setObjectName("parameterSection");if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters"))section->setText(tr("Parameters"));if((block_.key=="vvt.pid"||block_.key=="vvt.cam2.pid"))section->setText(tr("PID"));section->setStyleSheet("background:#666764;color:#f0f0e8;font-size:10pt;font-weight:600;padding:3px;border:1px solid #a4a59b;");layout->addWidget(section);
+    auto *open=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Open),tr("Open parameters"));auto *store=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Save),tr("Save parameters"));auto *reset=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Defaults),tr("Restore to defaults"));auto *help=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Help),tr("Help"));toolbar->insertSeparator(help);toolbar->setStyleSheet("QToolBar{background:#101010;border:0;padding:1px;spacing:2px;}QToolButton{padding:1px;border:0;min-width:26px;min-height:26px;}QToolButton:hover{background:#0078d7;}");layout->addWidget(toolbar);
+    auto *section=new QLabel(block_.title.section(" - ",-1),this);section->setObjectName("parameterSection");if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters"))section->setText(tr("Parameters"));if((block_.key=="vvt.pid"||block_.key=="vvt.cam2.pid"))section->setText(tr("PID"));section->setStyleSheet("background:#090909;color:white;font-size:11pt;font-weight:600;padding:3px;border:0;");layout->addWidget(section);
+    if(block_.key=="ignition.firing")section->setText(tr("Engine settings"));
     connect(open,&QAction::triggered,this,[this]{file(false);});connect(store,&QAction::triggered,this,[this]{file(true);});connect(reset,&QAction::triggered,this,[this]{defaults();});connect(help,&QAction::triggered,this,[this]{QMessageBox::information(this,block_.title,block_.help);});
     if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")){auto *capture=new QAction(CalibrationAppearance::icon(CalibrationAppearance::Wizard),(block_.page==9?tr("Copy current CAM 2 edge as reference"):tr("Copy current CAM 1 edge as reference")),this);capture->setObjectName("vvtCaptureReference");connect(capture,&QAction::triggered,this,[this]{if(captureCamReference)captureCamReference();});}
     if(block_.page==12&&(block_.key=="etb.pedal"||block_.key.endsWith(".sensors"))){for(bool full:{false,true}){auto *capture=toolbar->addAction(CalibrationAppearance::icon(CalibrationAppearance::Wizard),full?tr("Copy current voltages as 100% reference"):tr("Copy current voltages as 0% reference"));capture->setObjectName(full?"etbCaptureFull":"etbCaptureRest");connect(capture,&QAction::triggered,this,[this,full]{if(captureEtbCalibration)captureEtbCalibration(full);});}}
@@ -86,7 +87,31 @@ ParameterWidget::ParameterWidget(ParameterBlock block,QWidget *parent):QWidget(p
         if(qobject_cast<QCheckBox*>(table_->cellWidget(row,1)))table_->cellWidget(row,1)->setStyleSheet(QString("QCheckBox::indicator{border:2px solid %1;background:transparent;}QCheckBox::indicator:checked{background:%1;}").arg(color));
     }
     if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")){auto *advanced=new QToolButton(this);advanced->setObjectName("vvtAdvanced");advanced->setText(tr("Output and activation conditions"));advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);advanced->setCheckable(true);advanced->setArrowType(Qt::RightArrow);layout->addWidget(advanced);for(int row=17;row<table_->rowCount();++row)table_->setRowHidden(row,true);connect(advanced,&QToolButton::toggled,this,[this,advanced](bool show){advanced->setArrowType(show?Qt::DownArrow:Qt::RightArrow);for(int row=17;row<table_->rowCount();++row)table_->setRowHidden(row,!show||(centralizedAssignments_&&assignmentField(block_.fields[row])));});}
-    table_->verticalHeader()->setDefaultSectionSize((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")?26:30);layout->addWidget(table_,1);if(auto *advanced=findChild<QToolButton*>("vvtAdvanced")){layout->removeWidget(advanced);layout->addWidget(advanced);}if(block_.key=="ignition.firing")setupProfile();status_=new QLabel(tr("Offline editing. Connect and synchronize the ECU before writing."),this);status_->setObjectName("parameterStatus");status_->setWordWrap(true);layout->addWidget(status_);save_=new QPushButton(tr("Write to ECU"),this);save_->setObjectName("parameterSave");layout->addWidget(save_,0,Qt::AlignLeft);connect(save_,&QPushButton::clicked,this,[this]{save();});status_->hide();
+    table_->verticalHeader()->setDefaultSectionSize((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")?26:30);auto *panel=new QGroupBox(block_.key=="ignition.firing"?tr("Firing order"):section->text(),this);
+    panel->setObjectName("parameterPanel");
+    panel->setStyleSheet("QGroupBox#parameterPanel{background:#1b1b1b;color:white;border:1px solid #d62c20;border-radius:6px;margin-top:9px;padding-top:8px;} QGroupBox#parameterPanel::title{subcontrol-origin:margin;left:8px;background:#1b1b1b;padding:0 6px;}");
+    auto *content=new QVBoxLayout(panel);
+    content->setContentsMargins(8,6,8,6);
+    content->addWidget(table_);
+    layout->addWidget(panel,1);
+    table_->setShowGrid(false);
+    table_->setAlternatingRowColors(false);
+    table_->setStyleSheet("QTableWidget{background:#1b1b1b;border:0;color:white;selection-background-color:#393939;selection-color:white;} QTableWidget::item{padding:2px;}");
+    table_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Interactive);
+    table_->setColumnWidth(0,225);
+    for(int row=0;row<table_->rowCount();++row){
+        auto *editor=table_->cellWidget(row,1);
+        auto *label=table_->item(row,0);
+        if(!editor || !label)continue;
+        label->setForeground(QColor("#f0f0f0"));
+        if(block_.key=="ignition.firing" && row>=1 && row<=12)label->setText(tr("Firing order %1").arg(row));
+        editor->setMaximumWidth(block_.key=="ignition.firing"?180:320);
+        editor->setStyleSheet("QDoubleSpinBox,QComboBox{background:#f1f1f1;color:#171717;border:1px solid #777;border-radius:2px;margin:2px 0;padding:0 5px;}"
+            "QComboBox QAbstractItemView{background:#f1f1f1;color:#171717;selection-background-color:#ad2117;selection-color:white;}"
+            "QDoubleSpinBox QLineEdit{background:transparent;color:#171717;} QDoubleSpinBox:disabled,QComboBox:disabled{background:#aaa;color:#414141;}"
+            "QCheckBox{background:transparent;color:white;}");
+    }
+    if(auto *advanced=findChild<QToolButton*>("vvtAdvanced")){layout->removeWidget(advanced);layout->addWidget(advanced);}if(block_.key=="ignition.firing")setupProfile();status_=new QLabel(tr("Offline editing. Connect and synchronize the ECU before writing."),this);status_->setObjectName("parameterStatus");status_->setWordWrap(true);layout->addWidget(status_);save_=new QPushButton(tr("Write to ECU"),this);save_->setObjectName("parameterSave");layout->addWidget(save_,0,Qt::AlignLeft);connect(save_,&QPushButton::clicked,this,[this]{save();});status_->hide();
     if(block_.key.endsWith(".outputs")){
         auto *configure=new QPushButton(tr("Open Inputs and outputs"),this);
         configure->setObjectName("configureEngineAssignments");
@@ -356,7 +381,8 @@ void ParameterWidget::showEngineAssignments(){
 void ParameterWidget::discardProfileEdits(){if(profileHeader_.size()!=256)return;profile_->load(profileHeader_,profileAux_);profileConflict_=false;edited_=false;syncProfile();refresh();}
 void ParameterWidget::syncProfile(){
     if(!profile_)return;loading_=true;const int count=profile_->count();setValue(0,count);table_->cellWidget(0,1)->setEnabled(true);
-    for(int i=0;i<12;++i){setValue(i+1,i<count?profile_->order.value(i,-1)+1:0);table_->setRowHidden(i+1,i>=qMax(8,count));table_->cellWidget(i+1,1)->setEnabled(i<count);}setValue(13,profile_->inverted?1:0);
+    if(auto *panel=findChild<QGroupBox*>("parameterPanel"))panel->setMaximumHeight(42+table_->verticalHeader()->defaultSectionSize()*(count+2));
+    for(int i=0;i<12;++i){setValue(i+1,i<count?profile_->order.value(i,-1)+1:0);table_->setRowHidden(i+1,i>=count);table_->cellWidget(i+1,1)->setEnabled(i<count);}setValue(13,profile_->inverted?1:0);
     operation_->setCurrentIndex(profile_->operation);const double v[]={profile_->requiredFuel/1000.0,profile_->dwell/1000.0,profile_->deadTime/1000.0,profile_->maximumInjection/1000.0,profile_->toothZero/100.0,double(profile_->camFirst),double(profile_->camLast)};for(int i=0;i<profileValues_.size();++i)profileValues_[i]->setValue(v[i]);
     assignments_->setRowCount(count);const int ls[]={3,15,4,16,5,6,7,19,8,20,9,21,10,11,12,23},ign[]={35,34,22,33,32,31,30,29,28,27,26,25};
     for(int i=0;i<count;++i){assignments_->setItem(i,0,new QTableWidgetItem(tr("Cylinder %1").arg(i+1)));
