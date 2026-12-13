@@ -22,13 +22,13 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
     p.drawRoundedRect(QRectF(2,2,width-4,height-4),9,9);
     // Only the engine region of the approved artwork is used. Version, branding
     // and loading stages are drawn independently for every build.
-    static const QPixmap engine=[] {
-        QPixmap tile=QPixmap::fromImage(QImage(":/branding/engine-panel.png").copy(12,109,941,420).convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    static const QImage engine=[] {
+        QImage tile=QImage(":/branding/engine-panel.png").copy(12,109,941,420).convertToFormat(QImage::Format_ARGB32_Premultiplied);
         if(tile.isNull())return tile;
         QPainter mask(&tile);
         mask.setCompositionMode(QPainter::CompositionMode_DestinationIn);
         QLinearGradient across(0,0,tile.width(),0);
-        across.setColorAt(0,Qt::transparent);across.setColorAt(.06,Qt::black);
+        across.setColorAt(0,Qt::transparent);across.setColorAt(.21,Qt::black);
         across.setColorAt(.79,Qt::black);across.setColorAt(1,Qt::transparent);
         mask.fillRect(tile.rect(),across);
         QLinearGradient down(0,0,0,tile.height());
@@ -38,7 +38,7 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
         mask.end();
         return tile;
     }();
-    p.drawPixmap(QRectF(13,4,284,127),engine,engine.rect());
+    p.drawImage(QRectF(13,4,284,127),engine,engine.rect());
     QPixmap logo(":/branding/tunuino.png");
     logo=logo.scaled(468,142,Qt::KeepAspectRatio,Qt::SmoothTransformation);
     p.drawPixmap(QRectF(540-logo.width()/4.,48-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
