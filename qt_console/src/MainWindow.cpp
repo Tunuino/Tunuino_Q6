@@ -431,7 +431,6 @@ struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
         {"Autoconnect / Work online",{QString::fromUtf8(u8"Ligação automática / Trabalhar online"),"Automatisch verbinden / Online arbeiten"}},
-        {"All commands",{"Todos os comandos","Alle Befehle"}},
         {"Open log files",{"Abrir ficheiros de registo",QString::fromUtf8(u8"Protokolldateien öffnen")}},
         {"Finish the current operation first",{QString::fromUtf8(u8"Termine primeiro a operação em curso"),QString::fromUtf8(u8"Zuerst den laufenden Vorgang abschließen")}},
         {"Engine settings",{QString::fromUtf8(u8"Definições do motor"),QString::fromUtf8(u8"Motoreinstellungen")}},
@@ -3710,7 +3709,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     if (tpsReadButton) connect(tpsReadButton, &QPushButton::clicked, this, [=]() { startTransfer(1); });
     connect(fuelRead, &QPushButton::clicked, this, [=]() { startTransfer(2); });
     connect(ignitionRead, &QPushButton::clicked, this, [=]() { startTransfer(3); });
-    auto *fileMenu = menuBar()->addMenu(tr("File"));
+    auto *fileMenu = new QMenu(tr("File"),this);
+    fileMenu->setObjectName("projectFileMenu");
     auto *openProject = fileMenu->addAction(tr("Open Project..."));
     openProject->setShortcut(QKeySequence::Open);
     auto *saveProject = fileMenu->addAction(tr("Save Project as..."));
@@ -3888,7 +3888,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     fileMenu->addSeparator();
     auto *exitAction = fileMenu->addAction(tr("Exit"), this, &QWidget::close);
     exitAction->setShortcut(QKeySequence(QStringLiteral("Alt+X")));
-    auto *editMenu=menuBar()->addMenu(tr("Edit"));editMenu->setObjectName("EditMenu");
+    auto *editMenu=new QMenu(tr("Edit"),this);editMenu->setObjectName("EditMenu");
     auto *editUndo=editMenu->addAction(tr("Undo"));editUndo->setObjectName("editUndo");editUndo->setIcon(QIcon::fromTheme("edit-undo",style()->standardIcon(QStyle::SP_ArrowBack)));editUndo->setShortcut(QKeySequence("Ctrl+Z"));
     auto *editRedo=editMenu->addAction(tr("Redo"));editRedo->setObjectName("editRedo");editRedo->setIcon(QIcon::fromTheme("edit-redo",style()->standardIcon(QStyle::SP_ArrowForward)));editRedo->setShortcut(QKeySequence("Ctrl+Y"));
     auto *editHistory=editMenu->addAction(tr("Show undo list.."));editHistory->setObjectName("editHistory");editMenu->addSeparator();
@@ -3899,9 +3899,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const auto updateEditMenu=[=]{auto *undo=tableCommand("tableUndo");auto *redo=tableCommand("tableRedo");auto *history=tableCommand("tableHistory");editUndo->setEnabled(undo&&undo->parent()->property("undoCount").toInt()>0);editRedo->setEnabled(redo&&redo->parent()->property("redoCount").toInt()>0);editHistory->setEnabled(history);};
     connect(editMenu,&QMenu::aboutToShow,this,updateEditMenu);connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*){updateEditMenu();});
     auto *editTimer=new QTimer(this);editTimer->setInterval(150);connect(editTimer,&QTimer::timeout,this,updateEditMenu);editTimer->start();
-    auto *desktopsMenu=menuBar()->addMenu(tr("Desktops"));desktopsMenu->setObjectName("DesktopsMenu");
+    auto *desktopsMenu=new QMenu(tr("Desktops"),this);desktopsMenu->setObjectName("DesktopsMenu");
     auto *windowMenu=new QMenu(tr("Window"),this);windowMenu->setObjectName("WindowMenu");
-    auto *toolsMenu = menuBar()->addMenu(tr("Tools"));
+    auto *toolsMenu = new QMenu(tr("Tools"),this);
     auto *tuneDisplayAction=toolsMenu->addAction(tr("Tune Display"),this,openTuneDisplay);
     tuneDisplayAction->setShortcut(QKeySequence(QStringLiteral("F7")));
     auto *graphLogAction = toolsMenu->addAction(tr("Graph Log"));
@@ -3909,7 +3909,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(graphLogAction, &QAction::triggered, this, [openSettingsPage]() { openSettingsPage(4); });
     tools->populate(toolsMenu,graphLogAction,tuneDisplayAction);
     toolsMenu->addAction(tr("Connection and sensors..."),this,showDiagnostics);
-    menuBar()->addMenu(windowMenu);
+
     tools->snapshot=[=]{
         tunuino::ToolSnapshot result;
         if(!*ecuOnline||!*ecuClean||!*identityVerified||!session->isOpen()||*readBusy||*validationPending||writer->busy()||*writePending)return result;
@@ -4142,8 +4142,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(camTwoSecondSave,&QPushButton::clicked,this,[=] { queueMapWrite(11); });
     connect(crankTabs,&QTabWidget::currentChanged,this,[=]{updateWriteAvailability();});
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*) { updateWriteAvailability(); });
-    auto *updateMenu = menuBar()->addMenu(tr("Update"));
-    auto *helpMenu = menuBar()->addMenu(tr("Help"));
+    auto *updateMenu = new QMenu(tr("Update"),this);
+    auto *helpMenu = new QMenu(tr("Help"),this);
     auto *checkUpdates = new QAction(tr("Check for updates..."),this);tools->checkForUpdates=[checkUpdates]{checkUpdates->trigger();};
     updateMenu->addAction(checkUpdates);
     auto *channels = updateMenu->addMenu(tr("Update channel"));
@@ -4274,7 +4274,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         layout->addLayout(footer);
         dialog.exec();
     });
-    auto *ecuMenu = menuBar()->addMenu(tr("ECU"));
+    auto *ecuMenu = new QMenu(tr("ECU"),this);
     ecuMenu->addAction(validationAction);
     auto *writeActiveMap=ecuMenu->addAction(tr("Write to ECU"));
     *writeActionRef=writeActiveMap;writeActiveMap->setShortcut(QKeySequence(QStringLiteral("F2")));
@@ -5386,22 +5386,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     rowCommands->addSpacing(44);
     connectionBadge->setMinimumWidth(180);
     rowCommands->addWidget(connectionBadge);
-    auto *allCommands=new QMenu(commandBar);
-    allCommands->setObjectName("allConsoleMenus");
-    const auto originalMenus=menuBar()->actions();
-    for(auto *action:originalMenus){
-        allCommands->addAction(action);
-        menuBar()->removeAction(action);
-    }
-    auto *moreButton=command("commandMenu",-1,nullptr);
-    moreButton->setText("...");
-    moreButton->setMenu(allCommands);
-    moreButton->setPopupMode(QToolButton::InstantPopup);
+    // Keep the command shortcuts independent of the retired drop-down menus.
+    for(auto *group:{fileMenu,editMenu,helpMenu})
+        for(auto *action:group->actions())
+            if(!action->shortcut().isEmpty())addAction(action);
     auto *helpButton=command("commandHelp",-1,nullptr);
     helpButton->setText("?");
     helpButton->setStyleSheet("QToolButton{background:#b22125;color:white;border-radius:13px;font-weight:bold;}QToolButton::menu-indicator{image:none;}");
     helpButton->setFixedSize(26,26);
-    helpButton->setMenu(helpMenu);helpButton->setPopupMode(QToolButton::InstantPopup);
+    connect(helpButton,&QToolButton::clicked,findChild<QAction*>("generalHelp"),&QAction::trigger);
     menuBar()->setMinimumHeight(38);
     menuBar()->setCornerWidget(commandBar,Qt::TopLeftCorner);
     const auto labelCommands=[=]{
@@ -5411,7 +5404,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         label(onlineSwitch,uiText("Autoconnect / Work online"));
         label(openButton,openProject->text());label(saveButton,saveProject->text());
         label(compareButton,compareAction->text());label(logsButton,uiText("Open log files"));
-        label(moreButton,uiText("All commands"));label(helpButton,uiText("Help"));
+        label(helpButton,uiText("Help"));
     };
     const auto applyLanguage=[=]{
         translateQuick();
@@ -5493,6 +5486,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         field(general,uiText("Language"),"language",{"en","pt","de"},{"English",QString::fromUtf8(u8"Português"),"Deutsch"},consoleWords->code);
         field(general,uiText("Panel refresh"),"interval",{"250","500","1000"},{"250 ms","500 ms","1000 ms"},prefs.value("panel/interval","500").toString());
         field(general,uiText("Menu and live data text"),"text",{"9","10","11"},{"9 pt","10 pt","11 pt"},prefs.value("panel/text","10").toString());
+        auto *feed=new QComboBox(&dialog);
+        feed->setObjectName("consoleUpdateChannel");
+        for(auto *action:channelGroup->actions()){
+            feed->addItem(action->text());
+            if(action->isChecked())feed->setCurrentIndex(feed->count()-1);
+        }
+        general->addRow(uiText("Update channel"),feed);
         auto *units=group(uiText("Live display units"));
         field(units,uiText("Temperature"),"temperature",{"C","F"},{QString::fromUtf8(u8"°C"),QString::fromUtf8(u8"°F")},gridHost->property("temperature").toString());
         field(units,uiText("Pressure"),"pressure",{"kPa","bar","psi"},{},gridHost->property("pressure").toString());
@@ -5545,6 +5545,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
         connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
         if(dialog.exec()!=QDialog::Accepted)return;
+        if(auto *channel=channelGroup->actions().value(feed->currentIndex()))
+            if(!channel->isChecked())channel->trigger();
         for(auto it=fields.cbegin();it!=fields.cend();++it)
             if(it.key()!="language")prefs.setValue("panel/"+it.key(),it.value()->currentData());
         if(auto *action=languageMenu->findChild<QAction*>("language_"+fields["language"]->currentData().toString()))action->trigger();

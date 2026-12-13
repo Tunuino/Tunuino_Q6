@@ -129,6 +129,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 auto *box=dialog->findChild<QComboBox*>("preference_"+key);
                 CHECK(box && box->count()>=2);
             }
+            CHECK(dialog->findChild<QComboBox*>("consoleUpdateChannel")->count()==2);
             inspected=true;
             dialog->reject();
         });
@@ -527,8 +528,10 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     const auto beforeVvt=project->capture(error);auto legacyVvt=beforeVvt;auto legacyVvtParams=legacyVvt["parameters"].toObject();for(const auto &key:legacyVvtParams.keys())if(key.startsWith("vvt."))legacyVvtParams.remove(key);legacyVvt["parameters"]=legacyVvtParams;CHECK(project->apply(legacyVvt,error));CHECK(project->capture(error)["pages"]==beforeVvt["pages"]);CHECK(project->capture(error)["parameters"].toObject()["vvt.parameters"].toObject()["values"].toObject()["enabled"]==0);CHECK(project->apply(beforeVvt,error));
     checkpoint("project validation complete; desktop and menus");
     // Reference menus operate on layout/history only; ECU/project data stays intact.
-    CHECK(window.findChild<QMenu*>("allConsoleMenus"));
-    QStringList menuNames;for(auto *action:window.findChild<QMenu*>("allConsoleMenus")->actions())menuNames<<action->text();CHECK(menuNames==QStringList({"File","Edit","Desktops","Tools","Window","Update","Help","ECU"}));
+    CHECK(!window.findChild<QMenu*>("allConsoleMenus"));
+    CHECK(!window.findChild<QToolButton*>("commandMenu"));
+    auto *directHelp=window.findChild<QToolButton*>("commandHelp");
+    CHECK(directHelp && !directHelp->menu());
     const auto menuItems=[&](const QString &name){QStringList labels;auto *menu=window.findChild<QMenu*>(name);CHECK(menu);for(auto *action:menu->actions())if(!action->isSeparator())labels<<action->text();return labels;};
     CHECK(menuItems("EditMenu")==QStringList({"Undo","Redo","Show undo list..","Show/hide Tree view panel","Show/hide Event log"}));CHECK(menuItems("WindowMenu")==QStringList({"Tile Horizontally","Tile Vertically","Next","Previous","Close all windows","Live"}));
     auto *liveSummaryDock=window.findChild<QDockWidget*>("LiveSummaryDock");
@@ -554,7 +557,6 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *navDock=window.findChild<QDockWidget*>("NavigationDock");CHECK(navDock&&!navDock->isHidden());window.findChild<QAction*>("editTree")->trigger();CHECK(navDock->isHidden());CHECK(!navDock->isAncestorOf(startChoice));CHECK(!ecuSelection->isVisible());CHECK(cornerLogo->isVisibleTo(window.menuBar()));window.findChild<QAction*>("editTree")->trigger();CHECK(!navDock->isHidden());auto *events=window.findChild<QDockWidget*>("EventLogDock");window.findChild<QAction*>("editEvents")->trigger();CHECK(!events->isHidden());window.findChild<QAction*>("editEvents")->trigger();
     window.findChild<QAction*>("showPinout")->trigger();auto *helpBrowser=window.findChild<QTextBrowser*>("generalHelpBrowser");CHECK(helpBrowser&&helpBrowser->toPlainText().contains("J101 / 10")&&helpBrowser->toPlainText().contains("IGN12"));helpBrowser->window()->close();openSensor("ignition.firing");window.findChild<QAction*>("contextHelp")->trigger();CHECK(!window.findChild<QDockWidget*>("ContextHelpDock")->isHidden());window.findChild<QAction*>("contextHelp")->trigger();
     QMdiSubWindow *fuelWindow=nullptr;for(auto *w:mdi->subWindowList())if(w->windowTitle()=="Fuel Table")fuelWindow=w;CHECK(fuelWindow);fuelWindow->showNormal();mdi->setActiveSubWindow(fuelWindow);QTableWidget *fuelGrid=nullptr;for(auto *grid:fuelWindow->findChildren<QTableWidget*>())if(grid->rowCount()==16&&grid->columnCount()==16)fuelGrid=grid;CHECK(fuelGrid);const auto oldCell=fuelGrid->item(0,0)->text();fuelGrid->item(0,0)->setText("132.25");app.processEvents();QTest::qWait(180);auto *editUndo=window.findChild<QAction*>("editUndo");CHECK(editUndo&&editUndo->isEnabled());editUndo->trigger();CHECK(fuelGrid->item(0,0)->text()==oldCell);QTest::qWait(180);window.findChild<QAction*>("editRedo")->trigger();CHECK(fuelGrid->item(0,0)->text()=="132.25");window.findChild<QAction*>("editUndo")->trigger();window.findChild<QAction*>("editHistory")->trigger();CHECK(window.findChild<QDialog*>("undoHistoryDialog"));window.findChild<QDialog*>("undoHistoryDialog")->close();CHECK(project->capture(error)==projectBeforeMenus);CHECK(desktops->applyDocument(originalLayout,error));
-    if(!qEnvironmentVariable("TUNUINO_MENU_PREVIEW").isEmpty()){for(auto *action:window.findChild<QMenu*>("allConsoleMenus")->actions())if(QStringList({"Edit","Desktops","Window","Help"}).contains(action->text())){auto *menu=action->menu();menu->popup(window.menuBar()->mapToGlobal(window.menuBar()->actionGeometry(action).bottomLeft()));app.processEvents();CHECK(menu->grab().save(qEnvironmentVariable("TUNUINO_MENU_PREVIEW")+"-"+action->text()+".png"));menu->hide();}}
     checkpoint("CAM sensitivity and monitors");
     auto *sensitivity=dynamic_cast<tunuino::SensitivityCurve*>(window.findChild<QWidget*>("cam1Sensitivity"));CHECK(sensitivity && sensitivity->isHidden());auto curveProject=project->capture(error);const auto oldPages=curveProject["pages"];auto curve=sensitivity->state();auto volts=curve["volts"].toArray();volts[1]=.60;curve["volts"]=volts;CHECK(sensitivity->restore(curve,true,error));auto changedCurve=project->capture(error);CHECK(changedCurve["pages"]==oldPages&&changedCurve["curves"]!=curveProject["curves"]);CHECK(project->apply(curveProject,error));CHECK(sensitivity->state()["volts"].toArray()[1].toDouble()==.53);auto invalidCurve=curve;auto invalidRpm=curve["rpm"].toArray();invalidRpm[1]=750;invalidCurve["rpm"]=invalidRpm;CHECK(!sensitivity->restore(invalidCurve,true,error));
     openSensor("inputs.cam1.monitor");CHECK(mdi->activeSubWindow()->windowTitle()=="CAM 1 - Signal and phase");openSensor("inputs.pressure.monitor");CHECK(mdi->activeSubWindow()->windowTitle()=="Pressure sensors");
@@ -571,8 +573,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     const QStringList commands=QStringList({"Write to ECU","Open Project...","Save Project as...","Restore desktops","Store desktops","Test outputs","Show assigned outputs","Show assigned inputs","Customize keys","Navigation sections...","Logbook","Autotune","General options","Scope","Graph Log","Tune Display"});
     for(const auto &name:commands){
         QAction *command=nullptr;
-        for(auto *top:window.findChild<QMenu*>("allConsoleMenus")->actions())if(top->menu())
-            for(auto *action:top->menu()->actions())if(action->text()==name)command=action;
+        for(auto *group:window.findChildren<QMenu*>())
+            for(auto *action:group->actions())if(action->text()==name)command=action;
         CHECK(command);
         if(name=="Write to ECU")CHECK(!command->isEnabled());
     }
@@ -625,17 +627,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     choosePt->trigger();
     CHECK(fullMode->text()=="Completa");
     CHECK(pinTab->text()=="Atalhos" && pagePins->count()==1 && pagePins->item(0)->text()==QString::fromUtf8(u8"Mapa de combust\u00edvel"));
-    CHECK(window.findChild<QMenu*>("allConsoleMenus")->actions().first()->text()=="Ficheiro");
+    CHECK(window.findChild<QMenu*>("projectFileMenu")->title()=="Ficheiro");
     CHECK(QSettings().value("interface/language").toString()=="pt");
     CHECK(usbReport->toPlainText().startsWith("Sem dados."));
     chooseDe->trigger();
     CHECK(quickMode->text()=="Schnell");
     CHECK(pinTab->text()=="Favoriten" && pagePins->count()==1 && pagePins->item(0)->text()=="Kraftstoffkennfeld");
-    CHECK(window.findChild<QMenu*>("allConsoleMenus")->actions().first()->text()=="Datei");
+    CHECK(window.findChild<QMenu*>("projectFileMenu")->title()=="Datei");
     CHECK(QSettings().value("interface/language").toString()=="de");
     CHECK(usbReport->toPlainText().startsWith("Keine Daten."));
     chooseEn->trigger();
-    CHECK(window.findChild<QMenu*>("allConsoleMenus")->actions().first()->text()=="File");
+    CHECK(window.findChild<QMenu*>("projectFileMenu")->title()=="File");
     CHECK(QSettings().value("interface/language").toString()=="en");
     CHECK(badge->text()=="OFFLINE");
     badge->click();
