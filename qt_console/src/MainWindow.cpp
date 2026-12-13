@@ -427,6 +427,24 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Anti-lag",{QString::fromUtf8(u8"Anti-lag"),QString::fromUtf8(u8"Anti-Lag")}},
+        {"Launch control",{QString::fromUtf8(u8"Controlo de arranque"),QString::fromUtf8(u8"Startregelung")}},
+        {"Rolling launch",{QString::fromUtf8(u8"Arranque em movimento"),QString::fromUtf8(u8"Rollender Start")}},
+        {"Shift cut",{QString::fromUtf8(u8"Corte na troca de mudan\u00e7a"),QString::fromUtf8(u8"Schaltunterbrechung")}},
+        {"Power management",{QString::fromUtf8(u8"Gest\u00e3o de pot\u00eancia"),QString::fromUtf8(u8"Leistungsregelung")}},
+        {"Gear setup",{QString::fromUtf8(u8"Configura\u00e7\u00e3o das mudan\u00e7as"),QString::fromUtf8(u8"Gangeinstellungen")}},
+        {"Wheel setup",{QString::fromUtf8(u8"Configura\u00e7\u00e3o das rodas"),QString::fromUtf8(u8"Radeinstellungen")}},
+        {"Speed limiter",{QString::fromUtf8(u8"Limitador de velocidade"),QString::fromUtf8(u8"Geschwindigkeitsbegrenzer")}},
+        {"Distance counters",{QString::fromUtf8(u8"Contadores de dist\u00e2ncia"),QString::fromUtf8(u8"Streckenz\u00e4hler")}},
+        {"Traction control",{QString::fromUtf8(u8"Controlo de tra\u00e7\u00e3o"),QString::fromUtf8(u8"Traktionskontrolle")}},
+        {"Target slip",{QString::fromUtf8(u8"Deslizamento alvo"),QString::fromUtf8(u8"Sollschlupf")}},
+        {"CAN Bus settings",{QString::fromUtf8(u8"Defini\u00e7\u00f5es CAN"),QString::fromUtf8(u8"CAN-Einstellungen")}},
+        {"CAN modules",{QString::fromUtf8(u8"M\u00f3dulos CAN"),QString::fromUtf8(u8"CAN-Module")}},
+        {"CAN protocols",{QString::fromUtf8(u8"Protocolos CAN"),QString::fromUtf8(u8"CAN-Protokolle")}},
+        {"CAN OBD2 input",{QString::fromUtf8(u8"Entrada OBD2 CAN"),QString::fromUtf8(u8"CAN-OBD2-Eingang")}},
+        {"CAN tools",{QString::fromUtf8(u8"Ferramentas CAN"),QString::fromUtf8(u8"CAN-Werkzeuge")}},
+        {"CAN inputs",{QString::fromUtf8(u8"Entradas CAN"),QString::fromUtf8(u8"CAN-Eing\u00e4nge")}},
+        {"CAN outputs",{QString::fromUtf8(u8"Sa\u00eddas CAN"),QString::fromUtf8(u8"CAN-Ausg\u00e4nge")}},
         {"ECU Tuning",{QString::fromUtf8(u8"Ajuste ECU"),QString::fromUtf8(u8"ECU-Tuning")}},
         {"Start",{QString::fromUtf8(u8"In\u00edcio"),QString::fromUtf8(u8"Start")}},
         {"Configuration",{QString::fromUtf8(u8"Configura\u00e7\u00e3o"),QString::fromUtf8(u8"Konfiguration")}},
@@ -602,6 +620,30 @@ struct ConsoleWords {
     }
 };
 // Translate only what is drawn. Tree labels are persistent settings keys.
+class TuningTree final : public QTreeWidget {
+public:
+    using QTreeWidget::QTreeWidget;
+protected:
+    void drawBranches(QPainter *p,const QRect &rect,const QModelIndex &idx) const override {
+        p->save();
+        const int step=indentation(),x=rect.right()-step/2,y=rect.center().y();
+        p->setPen(QPen(QColor("#b0b0b0"),1,Qt::DotLine));
+        auto level=idx;
+        int line=x;
+        while(level.isValid()){
+            const bool more=level.row()+1<model()->rowCount(level.parent());
+            if(level==idx || more)p->drawLine(line,rect.top(),line,more?rect.bottom():y);
+            level=level.parent();line-=step;
+        }
+        p->drawLine(x,y,rect.right(),y);
+        if(model()->hasChildren(idx)){
+            p->fillRect(x-4,y-4,9,9,QColor("#e7e7e7"));
+            p->setPen(QColor("#222222"));p->drawLine(x-3,y,x+3,y);
+            if(!isExpanded(idx))p->drawLine(x,y-3,x,y+3);
+        }
+        p->restore();
+    }
+};
 class ConsoleTreeLabels final : public QStyledItemDelegate {
     QSharedPointer<ConsoleWords> words;
 public:
@@ -3098,6 +3140,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *ioWindow = toolWindow(ioConfiguration, tr("Proteus Pinout"));
     ioWindow->setProperty("desktopWindowId",QStringLiteral("Inputs and outputs|ioConfiguration"));
     ioWindow->resize(1000, 660);
+    ioWindow->setStyleSheet("QMdiSubWindow{background:black;border:1px solid #ae1717;} QMdiSubWindow::title{background:#181818;color:white;}");
+    ioConfiguration->setStyleSheet(
+        "QWidget#ioConfiguration{background:black;color:white;}"
+        "QTableWidget{background:#141414;alternate-background-color:#1d1d1d;gridline-color:#353535;border:1px solid #9a1d21;selection-background-color:#951419;}"
+        "QHeaderView::section{background:#191919;color:#fff;border:0;border-bottom:1px solid #af191b;padding:4px;}"
+        "QTabWidget::pane{background:#101010;border:1px solid #a91619;}"
+        "QTabBar::tab{background:#171717;color:white;padding:4px 8px;}"
+        "QTabBar::tab:selected{background:#751013;border:1px solid #d22;}"
+        "QTableWidget QPushButton{background:#202020;color:white;border:1px solid #505050;padding:2px;}"
+        "QTableWidget QPushButton:hover{background:#8c1518;}"
+        "QComboBox{background:white;color:black;border:1px solid #bbb;padding:3px;}");
     (*parameterWindows)["io.configuration"] = ioWindow;
     auto *ioItem = new QTreeWidgetItem(QStringList{tr("ECU setup")});
     QFont ioFont=ioItem->font(0);ioFont.setBold(true);ioItem->setFont(0,ioFont);
@@ -4816,7 +4869,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     savedPages->addAction(openPin);
     connect(openPin,&QAction::triggered,this,[=]{usePin(savedPages->currentItem());});
     // A compact functional index. Every editor link resolves through the original page registry.
-    auto *tuneTree=new QTreeWidget(navigationPanel);
+    auto *tuneTree=new TuningTree(navigationPanel);
     tuneTree->setObjectName("TuningIndex");
     tuneTree->setHeaderHidden(true);
     tuneTree->setIndentation(15);
@@ -4857,12 +4910,25 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     for(const auto &key:{"ignition.limit","fuel.guard","fuel.cut"})addPageLink(limitsRoot,findPage(key));
     addGroup(section("Fuel"),fuelingCategory);
     addGroup(section("Ignition"),ignitionCategory);
-    section("Idle control");
-    section("Boost control");
-    section("Motorsport");
+    const auto unavailable=[=](QTreeWidgetItem *root,QStringList names){
+        for(const auto &name:names){
+            auto *leaf=new QTreeWidgetItem(root,QStringList{name});
+            leaf->setData(0,Qt::UserRole+7,true);
+            leaf->setDisabled(true);
+        }
+    };
+    addPageLink(section("Idle control"),findPage("outputs.pwm"));
+    addPageLink(section("Boost control"),findPage("outputs.pwm"));
+    auto *sportRoot=section("Motorsport");
+    unavailable(sportRoot,{"Anti-lag","Launch control","Rolling launch","Shift cut","Power management"});
     auto *speedRoot=section("Speed / Gear");
     for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
-    section("CAN Bus");
+    unavailable(speedRoot,{"Gear setup","Wheel setup","Speed limiter","Distance counters","Traction control","Target slip"});
+    auto *canRoot=section("CAN Bus");
+    unavailable(canRoot,{"CAN Bus settings","CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});
+    sportRoot->setExpanded(true);
+    speedRoot->setExpanded(true);
+    canRoot->setExpanded(true);
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
@@ -4874,21 +4940,78 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *tuningRoot=section("Tuning");
     addPageLink(tuningRoot,findPage("page/12"));
     addGroup(tuningRoot,logCategory);
+    auto *home=new QWidget(workspace->viewport());
+    home->setObjectName("StartPage");
+    home->setStyleSheet("#StartPage{background:black;} #StartPage QLabel{color:#f4f4f4;background:black;font:9pt 'Segoe UI';}"
+        "#StartPage QComboBox{background:#f4f4f4;color:#101010;border:1px solid #ccc;padding:3px 6px;min-width:176px;}"
+        "#StartPage QComboBox QAbstractItemView{background:white;color:black;selection-background-color:#97171a;selection-color:white;}"
+        "#StartPage QPushButton{padding:4px 10px;background:#282828;color:white;border:1px solid #777;}"
+        "#StartPage QPushButton:enabled{background:#881317;border-color:#cc3131;}"
+        "#StartPage QPushButton:disabled{color:#aaa;}");
+    auto *form=new QGridLayout(home);
+    form->setContentsMargins(10,8,10,8);form->setHorizontalSpacing(10);form->setVerticalSpacing(6);
+    auto *startInfo=new QLabel(home);startInfo->setObjectName("StartInfo");
+    form->addWidget(startInfo,0,0,1,3);
+    auto *boardLabel=new QLabel(home);
+    auto *homeChoice=new QComboBox(home);homeChoice->setObjectName("startEcuChoice");
+    for(int n=0;n<pickerChoice->count();++n)homeChoice->addItem(pickerChoice->itemText(n),pickerChoice->itemData(n));
+    auto *homeApply=new QPushButton(home);homeApply->setObjectName("startEcuApply");
+    form->addWidget(boardLabel,1,0);form->addWidget(homeChoice,1,1);form->addWidget(homeApply,1,2);
+    auto *homeState=new QLabel(home);form->addWidget(homeState,2,0,1,3);
+    auto *homePinout=new QPushButton(home);homePinout->setObjectName("startPinout");
+    form->addWidget(homePinout,3,1);
+    auto *homeBack=new QPushButton(home);form->addWidget(homeBack,3,2);
+    home->move(6,7);
+    const auto refreshStart=[=]{
+        const bool pt=consoleWords->code=="pt", de=consoleWords->code=="de";
+        const QString board=ecuSelection->selected();
+        const bool valid=ecuSelection->proteus() && *ecuOnline && ecuIdentity->size()==32;
+        const QString fw=valid?QString("%1.%2.%3").arg(quint8(ecuIdentity->at(13))).arg(quint8(ecuIdentity->at(14))).arg(quint8(ecuIdentity->at(15))):"-";
+        startInfo->setText(QString("Tunuino Console   %1\nFirmware   %2\nHardware   %3\n").arg(QStringLiteral(TUNUINO_CONSOLE_VERSION),fw,valid?"Proteus F427 v0.7":"-"));
+        boardLabel->setText(pt?"Tipo de ECU":de?"ECU-Typ":"ECU type");
+        homeChoice->setAccessibleName(boardLabel->text());
+        homeChoice->setItemText(0,uiText("Select ECU"));
+        {QSignalBlocker guard(homeChoice);homeChoice->setCurrentIndex(pickerChoice->currentIndex());}
+        homeApply->setText(pickerApply->text());homeApply->setEnabled(pickerApply->isEnabled());
+        homeState->setText(board.isEmpty()?uiText("Select ECU"):(pt?"Ativa: ":de?"Aktiv: ":"Active: ")+board+"   /   "+connectionBadge->text());
+        homePinout->setText(uiText(board=="UAefi"?"UAefi Pinout":"Proteus Pinout"));
+        homePinout->setVisible(!board.isEmpty());homePinout->setEnabled(board==homeChoice->currentData().toString());
+        homeBack->setText(uiText("Close"));homeBack->setVisible(workspace->activeSubWindow()!=nullptr);
+        home->adjustSize();
+    };
+    connect(homeChoice,&QComboBox::currentIndexChanged,this,[=](int index){
+        pickerChoice->setCurrentIndex(index);refreshStart();
+    });
+    connect(pickerChoice,&QComboBox::currentIndexChanged,this,refreshStart);
+    connect(homeApply,&QPushButton::clicked,pickerApply,&QPushButton::click);
+    connect(homeBack,&QPushButton::clicked,home,&QWidget::hide);
+    connect(homePinout,&QPushButton::clicked,this,[=]{
+        if(!ecuSelection->selected().isEmpty() && *parameterNavigation)
+            (*parameterNavigation)(ecuSelection->proteus()?"io.configuration":"io.uaefi.pinout");
+        home->hide();
+    });
+    connect(workspace,&QMdiArea::subWindowActivated,home,[=](QMdiSubWindow *w){
+        home->setVisible(!w);if(!w)refreshStart();
+    });
+    connect(diagTimer,&QTimer::timeout,home,[=]{if(home->isVisible())refreshStart();});
+    refreshStart();
+    home->setVisible(!workspace->activeSubWindow());
     const auto tuneAvailability=[=]{
-        for(int i=1;i<tuneTree->topLevelItemCount();++i){
-            auto *root=tuneTree->topLevelItem(i);
-            root->setDisabled(!ecuSelection->proteus() || !root->childCount());
-            root->setToolTip(0,!root->childCount()?uiText("Unavailable in this version"):
+        for(QTreeWidgetItemIterator it(tuneTree);*it;++it){
+            auto *item=*it;
+            if(item==tuneStart || item->childCount())continue;
+            const bool missing=item->data(0,Qt::UserRole+7).toBool() || !item->data(0,Qt::UserRole).isValid();
+            item->setDisabled(missing);
+            item->setToolTip(0,missing?uiText("Unavailable in this version"):
                 ecuSelection->proteus()?QString():uiText("Select ECU"));
         }
     };
     const auto launchTunePage=[=](QTreeWidgetItem *entry,int){
         if(!entry || entry->isDisabled())return;
-        if(entry==tuneStart){
-            if(ecuSelection->proteus())quickMode->click();
-            else {pickerChoice->setFocus();pickerChoice->showPopup();}
-            return;
+        if(entry==tuneStart || (!entry->childCount() && !ecuSelection->proteus())){
+            refreshStart();home->show();home->raise();homeChoice->setFocus();return;
         }
+        if(!entry->childCount())home->hide();
         if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
         auto *source=findPage(entry->data(0,Qt::UserRole).toString());
         if(source && !source->isDisabled() && ecuSelection->proteus())openNavigationPage(source,0);
@@ -4911,23 +5034,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(tuneEnter,&QAction::triggered,this,[=]{launchTunePage(tuneTree->currentItem(),0);});
 
     // Keep live data visible while editing a page. Use only validated Console readings.
-    auto *startInfo=new QLabel(workspace->viewport());
-    startInfo->setObjectName("StartInfo");
-    startInfo->setStyleSheet("background:black;color:#ededed;font:9pt 'Segoe UI';padding:8px;");
-    startInfo->setAttribute(Qt::WA_TransparentForMouseEvents);
-    startInfo->move(8,10);
-    const auto refreshStart=[=]{
-        const bool pt=consoleWords->code=="pt", de=consoleWords->code=="de";
-        const QString board=ecuSelection->selected();
-        const QString instruction=pt?"Selecione a ECU no topo e clique em Aplicar.":de?"ECU oben auswaehlen und Uebernehmen anklicken.":"Select the ECU above and click Apply.";
-        startInfo->setText(QString("Tunuino Console   %1\n%2   %3\n\n%4").arg(QCoreApplication::applicationVersion(),
-            uiText("ECU setup"),board.isEmpty()?QStringLiteral("-"):board,board.isEmpty()?instruction:uiText(connectionStatus_->text())));
-        startInfo->adjustSize();
-        startInfo->lower();
-        startInfo->setVisible(!workspace->activeSubWindow());
-    };
-    connect(diagTimer,&QTimer::timeout,this,refreshStart);
-    refreshStart();
     auto *stripDock=new QDockWidget("Live",this);
     stripDock->setObjectName("LiveSummaryDock");
     auto *stripTitle=new QWidget(stripDock);
@@ -5160,7 +5266,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!ecuSelection->proteus())connectionStatus_->setText(ecuSelection->selected().isEmpty()?tr("OFFLINE | Select ECU first"):tr("OFFLINE | UAefi selected — project editing"));
     };
     ecuSelection->mayChange=mapProject->canUse;
-    ecuSelection->changed=[=]{updateEcuPicker();enforceEcuSelection();if(*parameterNavigation)(*parameterNavigation)(ecuSelection->proteus()?"io.configuration":"io.uaefi.pinout");};
+    ecuSelection->changed=[=]{updateEcuPicker();enforceEcuSelection();refreshStart();home->show();home->raise();};
     auto enforcing=QSharedPointer<bool>::create(false);
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*){if(*enforcing)return;*enforcing=true;enforceEcuSelection();*enforcing=false;});
     enforceEcuSelection();
@@ -5171,6 +5277,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     languages->setExclusive(true);
     const auto applyLanguage=[=]{
         translateQuick();
+        refreshStart();
         for(auto *action:findChildren<QAction*>()){
             if(!action->property("tunuinoSourceLabel").isValid()){
                 if(!consoleWords->labels.contains(action->text()))continue;
