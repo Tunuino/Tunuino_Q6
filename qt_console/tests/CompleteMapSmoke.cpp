@@ -73,9 +73,16 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(window.menuBar()->cornerWidget(Qt::TopRightCorner)==ecuSelection);
     auto *applyTarget=ecuSelection->findChild<QPushButton*>("projectEcuApply");
     CHECK(applyTarget && !applyTarget->isEnabled());
-    boardChoice->setCurrentIndex(boardChoice->findData("Proteus"));
+    auto *startChoice=window.findChild<QComboBox*>("startEcuChoice");
+    auto *startApply=window.findChild<QPushButton*>("startEcuApply");
+    auto *startPins=window.findChild<QPushButton*>("startPinout");
+    CHECK(startChoice && startApply && startPins && startChoice->isVisible());
+    startChoice->setCurrentIndex(startChoice->findData("Proteus"));
+    CHECK(boardChoice->currentData()=="Proteus" && startApply->isEnabled());
     CHECK(ecuSelection->selected().isEmpty() && applyTarget->isEnabled());
-    applyTarget->click();app.processEvents();
+    startApply->click();app.processEvents();
+    CHECK(startChoice->isVisible() && startPins->isVisible());
+    CHECK(!window.findChild<QMdiArea*>()->activeSubWindow() || window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()!="Proteus Pinout");
     CHECK(!applyTarget->isEnabled());
     auto *quickAccess=window.findChild<QWidget*>("quickSetup");
     auto *quickMode=window.findChild<QPushButton*>("quickMode");
@@ -89,7 +96,10 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(0)->text(0)=="Start");
     CHECK(indexTree->topLevelItem(3)->text(0)=="Fuel");
     CHECK(indexTree->topLevelItem(3)->child(0)->data(0,Qt::UserRole).toString()=="page/0");
-    CHECK(indexTree->topLevelItem(9)->isDisabled());
+    CHECK(indexTree->topLevelItem(7)->childCount()==5);
+    CHECK(indexTree->topLevelItem(8)->childCount()>=7);
+    CHECK(indexTree->topLevelItem(9)->childCount()==7 && !indexTree->topLevelItem(9)->isDisabled());
+    CHECK(indexTree->topLevelItem(9)->child(0)->isDisabled());
     CHECK(indexTree->topLevelItem(11)->childCount()>0 && indexTree->topLevelItem(12)->childCount()>0);
     CHECK(window.findChild<QDockWidget*>("LiveSummaryDock"));
     CHECK(window.findChild<QLabel*>("summary_MAP"));
@@ -98,6 +108,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     quickSearch->clear();
     CHECK(!indexTree->isHidden() && initialTree->isHidden());
     indexTree->itemClicked(indexTree->topLevelItem(0),0);
+    CHECK(startChoice->isVisible());quickMode->click();
     CHECK(quickMode->isChecked() && !quickAccess->isHidden() && initialTree->isHidden());
     CHECK(quickAccess->findChild<QPushButton*>("quick_sensor:MAP"));
     CHECK(!quickAccess->findChild<QPushButton*>("quick_write"));
@@ -177,7 +188,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(quickAccess->isHidden() && !initialTree->isHidden());
     CHECK(!targetSession->open("locked-ecu")&&!targetSession->exchange("TUNUINO:W"));
     CHECK(ioRoot->child(0)->isDisabled()&&!ioRoot->child(1)->isDisabled()&&!sensorTree->topLevelItem(1)->isDisabled());
-    auto *uaefiWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    CHECK(startChoice->currentData()=="UAefi");startPins->click();app.processEvents();
+    auto *uaefiWindow=window.findChild<QMdiArea*>()->activeSubWindow();CHECK(uaefiWindow);
     CHECK(uaefiWindow->windowTitle()=="UAefi Pinout"&&uaefiWindow->widget()->property("ecuBoard")=="UAefi");
     auto *uaefiTabs=uaefiWindow->findChild<QTabWidget*>("uaefiConnectors");auto *uaefiTable=uaefiWindow->findChild<QTableWidget*>("uaefiPinTable");
     CHECK(uaefiTabs&&uaefiTabs->count()==5&&uaefiTable&&!uaefiWindow->findChild<QTableWidget*>("ioAssignments"));
@@ -225,7 +237,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
 
     auto *inactiveChoice=window.findChild<QComboBox*>("connection:TPS");CHECK(inactiveChoice);inactiveChoice->activated(1);
     boardChoice->setCurrentIndex(boardChoice->findData("Proteus"));ecuSelection->findChild<QPushButton*>("projectEcuApply")->click();app.processEvents();
-    CHECK(uaefiWindow->isHidden()&&!uaefiWindow->isEnabled());CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Proteus Pinout");
+    CHECK(uaefiWindow->isHidden()&&!uaefiWindow->isEnabled());CHECK(startChoice->currentData()=="Proteus");
+    startPins->click();app.processEvents();CHECK(window.findChild<QMdiArea*>()->activeSubWindow() && window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Proteus Pinout");
     CHECK(project->capture(error)==beforeUaefi);
 
     CHECK(project->open(temp.path()+"/uaefi-reference.tnproj",error)&&ecuSelection->selected()=="UAefi");
