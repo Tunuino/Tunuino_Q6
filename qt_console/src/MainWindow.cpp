@@ -3140,7 +3140,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *ioWindow = toolWindow(ioConfiguration, tr("Proteus Pinout"));
     ioWindow->setProperty("desktopWindowId",QStringLiteral("Inputs and outputs|ioConfiguration"));
     ioWindow->resize(1000, 660);
-    ioWindow->setStyleSheet("QMdiSubWindow{background:black;border:1px solid #ae1717;} QMdiSubWindow::title{background:#181818;color:white;}");
     ioConfiguration->setStyleSheet(
         "QWidget#ioConfiguration{background:black;color:white;}"
         "QTableWidget{background:#141414;alternate-background-color:#1d1d1d;gridline-color:#353535;border:1px solid #9a1d21;selection-background-color:#951419;}"
