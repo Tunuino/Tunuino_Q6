@@ -10,6 +10,7 @@ inline QString controls(){
             border-radius:2px; padding:2px 4px; selection-background-color:#a51d18; selection-color:white;
         }
         QAbstractSpinBox QLineEdit {background:transparent; color:#171717; border:0; padding:0;}
+        QComboBox {combobox-popup:0;}
         QComboBox QAbstractItemView {background:#f1f1f1;color:#171717;selection-background-color:#a51d18;selection-color:white;}
         QLineEdit:focus,QAbstractSpinBox:focus,QComboBox:focus {border-color:#d62c20;}
         QLineEdit:disabled,QAbstractSpinBox:disabled,QComboBox:disabled {background:#bcbcbc;color:#484848;}
