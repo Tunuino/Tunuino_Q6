@@ -418,6 +418,11 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(sub->pos()==QPoint(0,0));
     CHECK(sub->width()>=mdi->viewport()->width() && sub->height()>=mdi->viewport()->height());
     CHECK(!firing->findChild<QTableWidget*>("parameters")->showGrid());
+    CHECK(!firing->findChild<QToolBar*>());
+    auto *engineHeading=firing->findChild<QLabel*>("parameterSection");
+    auto *orderPanel=firing->findChild<QWidget*>("parameterPanel");
+    CHECK(engineHeading && orderPanel && engineHeading->actions().size()==4);
+    CHECK(engineHeading->y()<16 && orderPanel->y()<=engineHeading->geometry().bottom()+10);
     CHECK(firing->findChild<QDoubleSpinBox*>("cylinders")->value()==6);
     checkpoint("trigger presets");
     auto *presets=dynamic_cast<tunuino::TriggerPresetDialog*>(window.findChild<QDialog*>("triggerPresetDialog"));CHECK(presets);
