@@ -1,3 +1,4 @@
+#include <QPainter>
 #include <QListWidget>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -58,7 +59,24 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     MainWindow window;window.show();app.processEvents();
     if(!qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW").isEmpty()){
         window.showNormal();window.resize(1100,680);app.processEvents();
-        CHECK(window.grab().save(qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW")));
+        const auto startShot=window.grab();
+        auto *choice=window.findChild<QComboBox*>("startEcuChoice");
+        auto *apply=window.findChild<QPushButton*>("startEcuApply");
+        auto *pinout=window.findChild<QPushButton*>("startPinout");
+        CHECK(choice && apply && pinout);
+        choice->setCurrentIndex(choice->findData("Proteus"));
+        apply->click();app.processEvents();
+        CHECK(pinout->isVisible());
+        pinout->click();app.processEvents();
+        auto *pins=window.findChild<QMdiArea*>()->activeSubWindow();
+        CHECK(pins && pins->windowTitle()=="Proteus Pinout");
+        pins->resize(1000,660);
+        app.processEvents();
+        const auto pinsShot=pins->grab();
+        QPixmap comparison(qMax(startShot.width(),pinsShot.width()),startShot.height()+pinsShot.height());
+        comparison.fill(Qt::black);
+        {QPainter draw(&comparison);draw.drawPixmap(0,0,startShot);draw.drawPixmap(0,startShot.height(),pinsShot);}
+        CHECK(comparison.save(qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW")));
         std::_Exit(0);
     }
     auto *project=dynamic_cast<tunuino::MapProject*>(window.findChild<QObject*>("mapProject"));CHECK(project);
