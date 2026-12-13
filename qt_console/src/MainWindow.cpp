@@ -4915,7 +4915,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     addGroup(setupRoot,engineCategory);
     for(int i=0;i<setupRoot->childCount();++i)
         if(setupRoot->child(i)->text(0)=="Engine and cylinders")setupRoot->child(i)->setText(0,"Engine settings");
-    addPageLink(setupRoot,findPage("io.configuration"));
     auto *panelOptions=new QAction(this);
     panelOptions->setObjectName("consoleSettingsAction");
     const auto configLink=[=](const QString &title){

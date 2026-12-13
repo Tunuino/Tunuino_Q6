@@ -117,6 +117,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     {
         auto *config=indexTree->topLevelItem(1);
         CHECK(config->isExpanded());
+        for(int i=0;i<config->childCount();++i)
+            CHECK(config->child(i)->text(0)!="Proteus Pinout" && config->child(i)->data(0,Qt::UserRole).toString()!="io.configuration");
         const int n=config->childCount();
         CHECK(n>=3 && config->child(n-3)->text(0)=="Manual firmware update");
         CHECK(config->child(n-1)->text(0)=="Tunuino update");
