@@ -136,7 +136,6 @@
 #include "calibration/SensorCurveWizard.h"
 #include "parameters/ParameterWidget.h"
 #include "parameters/TriggerWizard.h"
-#include "parameters/TriggerPresetDialog.h"
 #include "display/TuneDisplayWidget.h"
 #include "tools/ToolsSuite.h"
 #include "tools/ScopeWidget.h"
@@ -3064,12 +3063,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         };
     }
     crankTabs->addTab(triggerWizard,tr("Timing setup"));
-    auto *triggerPresets=new tunuino::TriggerPresetDialog(this);
-    auto *presetButton=new QPushButton(tr("Trigger wizard…"),crankTabs);
-    presetButton->setObjectName("crankTriggerPresets");
-    crankTabs->setCornerWidget(presetButton);
-    connect(presetButton,&QPushButton::clicked,triggerPresets,&QDialog::open);
-    triggerPresets->openManual=[=]{crankTabs->setCurrentWidget(triggerWizard);showTool(crankWindow);};
     triggerWizard->openScope=[=]{showTool(scopeWindow);};triggerWizard->openFiringOrder=[=]{if(*parameterNavigation)(*parameterNavigation)("ignition.firing");};
     scopeTool->captured=[=](const tunuino::ToolSnapshot &source,const QByteArray &header,const QByteArray &samples){triggerWizard->observeScope(source,header,samples);};
     auto *proteusOutputs = new tunuino::ProjectOutputs(false);
@@ -3807,20 +3800,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         for(auto *panel:*sensorPanels)if(panel->kind()==tunuino::SensorKind::Tps){auto state=panel->editorState();const auto signal=dbwSignals->tracks[2];state["input"]=signal.channel;state["volts"]=QJsonArray{signal.rest,signal.full};
             if(!panel->restoreEditor(state,false,error)){QMessageBox::warning(this,tr("Primary TPS"),error);return;}
             panel->restoreEditor(state,true,error);panel->keepProjectEdits(true);if(*parameterNavigation)(*parameterNavigation)("sensor:TPS");statusBar()->showMessage(tr("Primary TPS prepared locally. Review and use Write to ECU. Redundant DBW control remains unavailable."),10000);return;}
-    };
-    triggerPresets->applyRequested=[=](int index,int groups,QString &error){
-        if(!mapProject->canUse()){error=tr("Wait for the current ECU operation to finish.");return false;}
-        const auto current=mapProject->capture(error);if(current.isEmpty())return false;
-        QJsonObject desired;if(!tunuino::TriggerPresets::apply(current,index,groups,desired,error))return false;
-        const auto parameters=desired["parameters"].toObject();
-        const auto selected=[=](const QString &key){return (key=="ignition.primary"&&(groups&tunuino::TriggerPresets::Primary))||(key=="ignition.firing"&&(groups&tunuino::TriggerPresets::Firing));};
-        // Validate every selected editor before mutating any. Other drafts and
-        // their live-base/conflict state are deliberately left untouched.
-        for(auto *panel:*parameterPanels)if(selected(panel->block().key)&&!panel->restoreEditor(parameters[panel->block().key].toObject(),false,error))return false;
-        if((groups&tunuino::TriggerPresets::Primary)&&!triggerWizard->restoreEditor(desired["trigger"].toObject(),false,error))return false;
-        for(auto *panel:*parameterPanels)if(selected(panel->block().key)){panel->restoreEditor(parameters[panel->block().key].toObject(),true,error);panel->keepProjectEdits(true);}
-        if(groups&tunuino::TriggerPresets::Primary){triggerWizard->restoreEditor(desired["trigger"].toObject(),true,error);triggerWizard->keepProjectEdits(true);}
-        statusBar()->showMessage(tr("Trigger preset applied to local editors. Review settings before Write to ECU."),10000);return true;
     };
     mapProject->applyEdits=[=](const QJsonObject &desired,QString &error){
         if(!ecuSelection->proteus()){error=tr("Select Proteus before editing its configuration.");return false;}

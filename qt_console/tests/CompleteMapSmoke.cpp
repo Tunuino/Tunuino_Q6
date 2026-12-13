@@ -20,7 +20,7 @@
 #include "project/MapProject.h"
 #include "project/ProjectComparator.h"
 #include "parameters/ParameterWidget.h"
-#include "parameters/TriggerPresetDialog.h"
+#include "parameters/TriggerPresets.h"
 #include "calibration/SensorCurveWizard.h"
 #include "calibration/SensorCalibrationWidget.h"
 #include <QCheckBox>
@@ -429,8 +429,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(engineHeading && orderPanel && engineHeading->actions().size()==4);
     CHECK(engineHeading->y()<16 && orderPanel->y()<=engineHeading->geometry().bottom()+10);
     CHECK(firing->findChild<QDoubleSpinBox*>("cylinders")->value()==6);
-    checkpoint("trigger presets");
-    auto *presets=dynamic_cast<tunuino::TriggerPresetDialog*>(window.findChild<QDialog*>("triggerPresetDialog"));CHECK(presets);
+    checkpoint("integrated crankshaft tabs");
+    CHECK(!window.findChild<QDialog*>("triggerPresetDialog"));
     QStringList crankEntries;
     for(QTreeWidgetItemIterator it(tree);*it;++it){
         const auto key=(*it)->data(0,Qt::UserRole+1).toString();
@@ -439,24 +439,13 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(crankEntries==QStringList{"Crankshaft trigger"});
     openSensor("ignition.primary");
     CHECK(mdi->activeSubWindow()==crankWindow&&crankTabs->currentWidget()==primary);
-    crankTabs->findChild<QPushButton*>("crankTriggerPresets")->click();
-    app.processEvents();CHECK(presets->isVisible()&&presets->isModal());
-    auto *engines=presets->findChild<QComboBox*>("predefinedTriggers");auto *ok=presets->findChild<QPushButton*>("triggerPresetOk");CHECK(engines&&ok&&engines->count()==tunuino::TriggerPresets::catalog().size());
-    // Exercise the actual popup: populated model data alone did not catch
-    // the pale-on-pale menu delegate that hid every engine name.
-    engines->showPopup();app.processEvents();auto *list=engines->view();CHECK(list->isVisible());
-    for(int row=0;row<engines->count();++row)CHECK(list->model()->index(row,0).data().toString()==tunuino::TriggerPresets::catalog()[row].name);
-    const auto second=list->model()->index(1,0);const auto rowRect=list->visualRect(second).adjusted(8,2,-8,-2);CHECK(!rowRect.isEmpty());
-    const auto popupImage=list->viewport()->grab().toImage().scaled(list->viewport()->size());int darkText=0;const auto pixels=rowRect.intersected(popupImage.rect());
-    for(int y=pixels.top();y<=pixels.bottom();++y)for(int x=pixels.left();x<=pixels.right();++x){const auto color=popupImage.pixelColor(x,y);if(color.red()<100&&color.green()<100&&color.blue()<100)++darkText;}
-    CHECK(darkText>40);CHECK(list->verticalScrollBar()->maximum()>0);QTest::mouseClick(list->viewport(),Qt::LeftButton,Qt::NoModifier,list->visualRect(second).center());app.processEvents();CHECK(engines->currentIndex()==1&&!list->isVisible());
-    engines->showPopup();app.processEvents();const auto lastEngine=list->model()->index(engines->count()-1,0);list->scrollTo(lastEngine,QAbstractItemView::PositionAtBottom);app.processEvents();CHECK(list->viewport()->rect().contains(list->visualRect(lastEngine).center()));QTest::mouseClick(list->viewport(),Qt::LeftButton,Qt::NoModifier,list->visualRect(lastEngine).center());app.processEvents();CHECK(engines->currentIndex()==engines->count()-1&&!list->isVisible());
-    const auto beforePreset=project->capture(error);engines->setCurrentIndex(5);CHECK(!ok->isEnabled());CHECK(project->capture(error)==beforePreset);
-    presets->findChild<QPushButton*>("triggerPresetCancel")->click();CHECK(!presets->isVisible()&&project->capture(error)==beforePreset);
-    presets->open();engines->setCurrentIndex(1);presets->findChild<QCheckBox*>("triggerApply3")->setChecked(false);
-    QJsonObject expected;CHECK(tunuino::TriggerPresets::apply(beforePreset,1,tunuino::TriggerPresets::Primary,expected,error));ok->click();CHECK(!presets->isVisible());CHECK(project->capture(error)==expected);
-    presets->open();engines->setCurrentIndex(0);presets->findChild<QCheckBox*>("triggerApply0")->setChecked(false);
-    const auto beforeOrder=project->capture(error);CHECK(tunuino::TriggerPresets::apply(beforeOrder,0,tunuino::TriggerPresets::Firing,expected,error));ok->click();CHECK(project->capture(error)==expected);
+    CHECK(!crankTabs->cornerWidget() && !crankTabs->findChild<QPushButton*>("crankTriggerPresets"));
+    CHECK(crankTabs->count()==3);
+    const auto beforePreset=project->capture(error);
+    QJsonObject beforeOrder,expected;
+    CHECK(tunuino::TriggerPresets::apply(beforePreset,1,tunuino::TriggerPresets::Primary,beforeOrder,error));
+    CHECK(tunuino::TriggerPresets::apply(beforeOrder,0,tunuino::TriggerPresets::Firing,expected,error));
+    CHECK(project->capture(error)==beforePreset);
     const auto engine=expected["parameters"].toObject()["ignition.firing"].toObject()["engineProfile"].toObject();CHECK(engine["order"].toArray()==QJsonArray({0,4,2,5,1,3}));CHECK(expected["pages"]==beforePreset["pages"]);
     const auto afterPreset=project->capture(error);CHECK(!tunuino::TriggerPresets::apply(afterPreset,0,tunuino::TriggerPresets::Secondary,expected,error));CHECK(project->capture(error)==afterPreset);
     const auto beforePressureWizard=project->capture(error);openSensor("sensorwizard:Pressure");pressureWizard->findChild<QComboBox*>("pressureWizardTarget")->setCurrentIndex(1);pressureWizard->findChild<QDoubleSpinBox*>("sensorWizardValue3")->setValue(1000);pressureWizard->findChild<QPushButton*>("sensorWizardOk")->click();CHECK(!pressureWizard->isVisible());const auto pressureDraft=project->capture(error);CHECK(pressureDraft["pages"]==beforePressureWizard["pages"]&&pressureDraft["parameters"]==beforePressureWizard["parameters"]);CHECK(pressureDraft["sensors"].toObject()["Oil pressure"].toObject()["values"].toArray()==QJsonArray({0,1000}));
