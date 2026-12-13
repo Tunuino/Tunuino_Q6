@@ -734,39 +734,23 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     if(consoleWords->code!="de" && consoleWords->code!="pt")consoleWords->code="en";
     const auto uiText=[consoleWords](const QString &source){return consoleWords->display(source);};
     // The target selector stays available even when both docks and shortcuts are hidden.
-    auto *pickerLayout=static_cast<QBoxLayout*>(ecuSelection->layout());
-    pickerLayout->setDirection(QBoxLayout::LeftToRight);
-    pickerLayout->setContentsMargins(6,1,8,1);
-    pickerLayout->setSpacing(6);
-    auto *pickerTitle=static_cast<QLabel*>(pickerLayout->itemAt(0)->widget());
+    // Start owns the visible controls. Keep the project selection logic and guards.
+    ecuSelection->hide();
     auto *pickerChoice=ecuSelection->findChild<QComboBox*>("projectEcuChoice");
     auto *pickerApply=ecuSelection->findChild<QPushButton*>("projectEcuApply");
     auto *pickerMessage=ecuSelection->findChild<QLabel*>("projectEcuState");
-    pickerMessage->hide();
-    pickerChoice->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    pickerChoice->setStyleSheet("QComboBox { padding: 2px 6px; min-height: 20px; }");
-    pickerApply->setStyleSheet("QPushButton { padding: 3px 9px; min-height: 18px; }");
-    auto *headerBrand=new QLabel(ecuSelection);
+    auto *headerBrand=new QLabel(menuBar());
     headerBrand->setPixmap(QPixmap(":/branding/tunuino.png").scaled(94,26,Qt::KeepAspectRatio,Qt::SmoothTransformation));
-    pickerLayout->addWidget(headerBrand);
-    pickerTitle->setBuddy(pickerChoice);
-    pickerChoice->setItemText(0,QString::fromUtf8(u8"\u2014"));
-    menuBar()->setCornerWidget(ecuSelection,Qt::TopRightCorner);
+    headerBrand->setContentsMargins(6,1,8,1);
+    menuBar()->setCornerWidget(headerBrand,Qt::TopRightCorner);
     const auto updateEcuPicker=[=]{
         const bool pt=consoleWords->code=="pt", de=consoleWords->code=="de";
-        const QString label=pt?"Selecionar ECU":de?QString::fromUtf8(u8"ECU ausw\u00e4hlen"):"Select ECU";
         const auto active=ecuSelection->selected();
         const auto candidate=pickerChoice->currentData().toString();
         const bool pending=!candidate.isEmpty() && candidate!=active;
-        pickerTitle->setText(pending && !active.isEmpty()
-            ? (pt?"Ativa: ":de?"Aktiv: ":"Active: ")+active : label);
-        pickerChoice->setAccessibleName(label);
-
-        pickerChoice->setToolTip(active.isEmpty()?label:QStringLiteral("ECU: ")+active);
         pickerApply->setText(pt?"Aplicar":de?QString::fromUtf8(u8"\u00dcbernehmen"):"Apply");
         pickerApply->setToolTip(uiText("Use selected ECU"));
         pickerApply->setEnabled(pending);
-        ecuSelection->updateGeometry();
     };
     connect(pickerChoice,&QComboBox::currentIndexChanged,this,[=](int index){
         if(index==0 && !ecuSelection->selected().isEmpty()){
