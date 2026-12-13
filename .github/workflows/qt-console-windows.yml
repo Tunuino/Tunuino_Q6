@@ -71,6 +71,17 @@ jobs:
           Copy-Item qt_console/build/Release/EcuIdentityProbe.exe qt_console/dist/
           windeployqt --release --no-translations --dir qt_console/dist qt_console/dist/TunuinoConsole.exe
           windeployqt --release --no-translations --dir qt_console/dist qt_console/dist/EcuIdentityProbe.exe
+      - name: Render setup artwork from the Windows executable
+        run: |
+          $env:QT_QPA_PLATFORM = "windows"
+          $exe = (Resolve-Path "qt_console/build/Release/TunuinoConsole.exe").Path
+          $out = (Resolve-Path "installer/assets").Path
+          $render = Start-Process -FilePath $exe -ArgumentList '--render-setup-art' -WorkingDirectory $out -Wait -PassThru
+          if ($render.ExitCode -ne 0 -or !(Test-Path "$out/setup-panel.bmp")) { throw 'Setup artwork missing' }
+          $png = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$out/startup.png"))
+          for ($i=0; $i -lt $png.Length; $i+=2048) {
+            Write-Output ("START_PNG " + $png.Substring($i,[Math]::Min(2048,$png.Length-$i)))
+          }
       - name: Build branded Windows setup (Inno Setup)
         run: |
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\\ISCC.exe'
