@@ -4946,7 +4946,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     unavailable(sportRoot,{"Power management"});
     auto *speedRoot=section("Speed / Gear");
     for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
-    unavailable(speedRoot,{"Gear setup","Wheel setup","Speed limiter","Distance counters","Traction control","Target slip"});
+    draftLink(speedRoot,"Gear setup","gear");
+    draftLink(speedRoot,"Wheel setup","wheel");
+    unavailable(speedRoot,{"Speed limiter","Distance counters"});
+    draftLink(speedRoot,"Traction control","traction");
+    unavailable(speedRoot,{"Target slip"});
     auto *canRoot=section("CAN Bus");
     draftLink(canRoot,"CAN Bus settings","can");
     unavailable(canRoot,{"CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});

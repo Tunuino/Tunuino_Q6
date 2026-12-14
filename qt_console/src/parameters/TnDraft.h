@@ -1,5 +1,8 @@
 #pragma once
 #include <QWidget>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QComboBox>
 #include <QLineEdit>
 #include <QTableWidget>
@@ -135,6 +138,51 @@ class TnDraft final : public QWidget {
             {"canBaudRate","CAN 1|CAN 1|CAN 1","",0,0,0,0,1,1,{"50kbps","83.33kbps","100kbps","125kbps","250kbps","500kbps","1Mbps"}},
             {"can2BaudRate","CAN 2|CAN 2|CAN 2","",0,0,0,0,1,1,{"50kbps","83.33kbps","100kbps","125kbps","250kbps","500kbps","1Mbps"}},
         }},
+        {"gear","Gear setup|Relações da caixa|Getriebe",{
+            {"finalGearRatio","Final drive|Relação final|Achsübersetzung","",0,10,2,0.01,1,1,{}},
+            {"gearRatio1","Gear 1|1.ª mudança|Gang 1","",0,30,2,0.01,1,1,{}},
+            {"gearRatio2","Gear 2|2.ª mudança|Gang 2","",0,30,2,0.01,1,1,{}},
+            {"gearRatio3","Gear 3|3.ª mudança|Gang 3","",0,30,2,0.01,1,1,{}},
+            {"gearRatio4","Gear 4|4.ª mudança|Gang 4","",0,30,2,0.01,1,1,{}},
+            {"gearRatio5","Gear 5|5.ª mudança|Gang 5","",0,30,2,0.01,1,1,{}},
+            {"gearRatio6","Gear 6|6.ª mudança|Gang 6","",0,30,2,0.01,1,1,{}},
+            {"gearRatio7","Gear 7|7.ª mudança|Gang 7","",0,30,2,0.01,1,1,{}},
+            {"gearRatio8","Gear 8|8.ª mudança|Gang 8","",0,30,2,0.01,1,1,{}},
+            {"gearRatio9","Gear 9|9.ª mudança|Gang 9","",0,30,2,0.01,1,1,{}},
+            {"gearRatio10","Gear 10|10.ª mudança|Gang 10","",0,30,2,0.01,1,1,{}},
+        }},
+        {"wheel","Wheel setup|Configuração das rodas|Radeinstellungen",{
+            {"wheelSetup","Active setup|Configuração ativa|Aktiver Satz","",0,0,0,0,1,1,{"1","2"}},
+            {"front1","1 • Front circumference|1 • Perímetro dianteiro|1 • Abrollumfang vorne","mm",1,10000,1,0,1,1,{}},
+            {"rear1","1 • Rear circumference|1 • Perímetro traseiro|1 • Abrollumfang hinten","mm",1,10000,1,0,1,1,{}},
+            {"front2","2 • Front circumference|2 • Perímetro dianteiro|2 • Abrollumfang vorne","mm",1,10000,1,0,1,1,{}},
+            {"rear2","2 • Rear circumference|2 • Perímetro traseiro|2 • Abrollumfang hinten","mm",1,10000,1,0,1,1,{}},
+        }},
+        {"wheelSensors","Sensor setup|Configuração dos sensores|Sensoreinstellungen",{
+            {"drivenAxle","Driven wheels|Rodas motrizes|Antriebsräder","",0,0,0,0,1,1,{"Rear","Front"}},
+            {"vssGearRatio","VSS ratio|Relação VSS|VSS-Übersetzung","",0,60,3,0.001,1,1,{}},
+            {"vssToothCount","Teeth per revolution|Dentes por volta|Zähne pro Umdrehung","",1,100,0,1,1,1,{}},
+            {"useVssAsSecondWheelSpeed","VSS as second speed|VSS como segunda velocidade|VSS als zweite Geschwindigkeit","",0,0,0,0,1,1,{"false","true"}},
+        }},
+        {"canSpeed","CAN • VSS|CAN • VSS|CAN • VSS",{
+            {"enableCanVss","Speed via CAN|Velocidade por CAN|Geschwindigkeit über CAN","",0,0,0,0,1,1,{"false","true"}},
+            {"canVssNbcType","Vehicle protocol|Protocolo do veículo|Fahrzeugprotokoll","",0,0,0,0,1,1,{"BMW_e46","W202","BMW E8x/E9x MK60e5","Nissan 350","Hyundai PB","Honda Civic9"}},
+            {"canVssScaling","Scale factor|Fator de escala|Skalierung","",0.5,1.5,4,0.0001,1,1,{}},
+        }},
+        {"traction","Traction control|Controlo de tração|Traktionskontrolle",{
+            {"useHardSkipInTraction","Hard ignition cut|Corte de ignição direto|Harte Zündunterbrechung","",0,0,0,0,1,1,{"false","true"}},
+            {"tractionControlSlipBins","Slip axis|Eixo de deslizamento|Schlupfachse","ratio",0,999,2,0.01,1,6,{}},
+            {"tractionControlSpeedBins","Speed axis|Eixo de velocidade|Geschwindigkeitsachse","km/h",0,250,0,1,1,6,{}},
+        }},
+        {"tractionEtb","ETB|Borboleta|Drosselklappe",{
+            {"tractionControlEtbDrop","Throttle adjustment|Ajuste da borboleta|Drosselklappenkorrektur","%",-100,0,0,1,6,6,{}},
+        }},
+        {"tractionTiming","Timing|Avanço|Zündwinkel",{
+            {"tractionControlTimingDrop","Timing adjustment|Correção do avanço|Zündwinkelkorrektur","°",-100,100,0,1,6,6,{}},
+        }},
+        {"tractionCut","Ignition cut|Corte de ignição|Zündunterbrechung",{
+            {"tractionControlIgnitionSkip","Ignition cut|Corte de ignição|Zündunterbrechung","%",0,100,0,1,6,6,{}},
+        }},
         };
         return groups;
     }
@@ -148,6 +196,7 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"Front","Front|Dianteiras|Vorne"},{"Rear","Rear|Traseiras|Hinten"},
             {"false","Disabled|Desativado|Deaktiviert"},{"true","Enabled|Ativado|Aktiviert"},
             {"Open Loop","Open loop|Malha aberta|Steuerung"},
             {"Launch Button","Launch button|Botão de arranque|Starttaste"},
@@ -184,6 +233,37 @@ class TnDraft final : public QWidget {
         cells.insert(key,c);
         return widget;
     }
+    void calculateWheel(QLineEdit *target){
+        QDialog dlg(this);
+        dlg.setWindowTitle(tr3("Tyre dimensions|Dimensões do pneu|Reifengröße"));
+        auto *form=new QFormLayout(&dlg);
+        auto input=[&](QString label,double maximum){
+            auto *box=new QDoubleSpinBox(&dlg);
+            box->setRange(0,maximum);box->setDecimals(1);
+            box->setSpecialValueText("—");
+            form->addRow(tr3(label),box);
+            return box;
+        };
+        auto *width=input("Width (mm)|Largura (mm)|Breite (mm)",1000);
+        auto *profile=input("Aspect ratio (%)|Perfil (%)|Querschnitt (%)",150);
+        auto *rim=input("Rim (in)|Jante (pol.)|Felge (Zoll)",80);
+        auto *result=new QLabel;
+        form->addRow(tr3("Nominal circumference|Perímetro nominal|Nennumfang"),result);
+        auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+        form->addRow(buttons);
+        auto update=[=]{
+            const double mm=nominalMm(width->value(),profile->value(),rim->value());
+            const bool ok=mm>=1 && mm<=10000;
+            buttons->button(QDialogButtonBox::Ok)->setEnabled(ok);
+            result->setText(ok?QString::number(mm,'f',1)+" mm":"—");
+        };
+        for(auto *box:{width,profile,rim})connect(box,&QDoubleSpinBox::valueChanged,&dlg,update);
+        connect(buttons,&QDialogButtonBox::accepted,&dlg,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dlg,&QDialog::reject);
+        update();
+        if(dlg.exec()==QDialog::Accepted)
+            target->setText(QString::number(nominalMm(width->value(),profile->value(),rim->value()),'f',1));
+    }
     void addGroup(const Group &g){
         auto *scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
@@ -199,7 +279,13 @@ class TnDraft final : public QWidget {
             const auto title=tr3(f.label)+(f.unit.isEmpty()?QString():" ("+f.unit+")");
             if(f.cols==1){
                 auto *w=editor(f,f.key);w->setMaximumWidth(215);
-                form->addRow(title,w);
+                if(g.id=="wheel" && f.unit=="mm"){
+                    auto *row=new QHBoxLayout;
+                    auto *calc=new QPushButton(tr3("Calculate|Calcular|Berechnen"));
+                    row->addWidget(w);row->addWidget(calc);row->addStretch();
+                    connect(calc,&QPushButton::clicked,this,[this,w]{calculateWheel(static_cast<QLineEdit*>(w));});
+                    form->addRow(title,row);
+                }else form->addRow(title,w);
             }else{
                 auto *table=new QTableWidget(f.rows,f.cols);
                 table->setObjectName("grid_"+f.key);
@@ -208,6 +294,18 @@ class TnDraft final : public QWidget {
                 table->setFixedHeight(60+30*f.rows);
                 for(int r=0;r<f.rows;r++)for(int col=0;col<f.cols;col++)
                     table->setCellWidget(r,col,editor(f,QString("%1.%2.%3").arg(f.key).arg(r).arg(col)));
+                if(section=="traction" && f.rows==6){
+                    for(int i=0;i<6;++i)for(bool horizontal:{true,false}){
+                        const auto axis=horizontal?"tractionControlSpeedBins":"tractionControlSlipBins";
+                        auto *line=cells.value(QString("%1.0.%2").arg(axis).arg(i)).number;
+                        auto *label=new QTableWidgetItem("—");
+                        if(horizontal)table->setHorizontalHeaderItem(i,label);
+                        else table->setVerticalHeaderItem(i,label);
+                        connect(line,&QLineEdit::textChanged,table,[label](QString v){label->setText(v.isEmpty()?"—":v);});
+                    }
+                    table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+                    table->setToolTip(tr3("Columns: speed (km/h) • Rows: slip ratio|Colunas: velocidade (km/h) • Linhas: deslizamento|Spalten: Geschwindigkeit (km/h) • Zeilen: Schlupf"));
+                }
                 form->addRow(new QLabel(title));
                 form->addRow(table);
             }
@@ -233,12 +331,16 @@ class TnDraft final : public QWidget {
         return tr3("Invalid value|Valor inválido|Ungültiger Wert")+" — "+key;
     }
 public:
+    static double nominalMm(double width,double profile,double rim){
+        if(width<=0 || profile<=0 || rim<=0)return 0;
+        return (25.4*rim+2*width*profile/100.)*3.141592653589793;
+    }
     static bool validProject(const QJsonValue &controls,QString &error){
         if(controls.isUndefined())return true; // Older projects predate these editors.
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction"};
         for(auto part=data.begin();part!=data.end();++part){
             if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
             const auto values=part.value().toObject();

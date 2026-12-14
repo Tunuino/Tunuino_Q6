@@ -149,7 +149,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
         const auto previous=project->capture(error);
-        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{9,0}};
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{8,3},{8,4},{8,7},{9,0}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
             CHECK(item && !item->isDisabled());
@@ -159,6 +159,21 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *draft=dynamic_cast<tunuino::TnDraft*>(active->widget());
             CHECK(draft && draft->objectName()=="tnDraft_"+item->data(0,Qt::UserRole+9).toString());
             CHECK(draft->snapshot(error)["values"].toObject().isEmpty());
+            if(pair.first==8 && pair.second==3)CHECK(draft->findChild<QLineEdit*>("f4_gearRatio10"));
+            if(pair.first==8 && pair.second==4){
+                CHECK(qRound(tunuino::TnDraft::nominalMm(205,55,16))==1985);
+                CHECK(tunuino::TnDraft::nominalMm(0,55,16)==0);
+                CHECK(draft->findChild<QLineEdit*>("f4_rear2"));
+            }
+            if(pair.first==8 && pair.second==7){
+                auto *axis=draft->findChild<QLineEdit*>("f4_tractionControlSpeedBins.0.0");
+                auto *grid=draft->findChild<QTableWidget*>("grid_tractionControlEtbDrop");
+                CHECK(axis && grid && grid->rowCount()==6 && grid->columnCount()==6);
+                axis->setText("45");
+                CHECK(grid->horizontalHeaderItem(0)->text()=="45");
+                axis->clear();
+            }
+            if(pair.first==9)CHECK(draft->findChild<QComboBox*>("f4_canVssNbcType")->count()==7);
             if(pair.first==6){
                 auto *grid=draft->findChild<QTableWidget*>("grid_boostTableOpenLoop");
                 CHECK(grid && grid->rowCount()==8 && grid->columnCount()==8);
@@ -448,6 +463,11 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         auto *cell=window.findChild<QLineEdit*>("f4_boostTableOpenLoop.0.0");
         auto *mode=window.findChild<QComboBox*>("f4_idleMode");
         CHECK(mode && cell);
+        auto *gear=window.findChild<QLineEdit*>("f4_gearRatio10");
+        auto *wheel=window.findChild<QLineEdit*>("f4_front2");
+        auto *slip=window.findChild<QLineEdit*>("f4_tractionControlEtbDrop.5.5");
+        CHECK(gear && wheel && slip);
+        gear->setText("0.85");wheel->setText("1985.2");slip->setText("-5");
         mode->setCurrentIndex(1);cell->setText("12,5");
         const auto edited=project->capture(error);CHECK(edited.contains("controls"));
         CHECK(edited["pages"]==data["pages"]);
@@ -457,6 +477,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         CHECK(cell->text().isEmpty() && mode->currentIndex()==0);
         CHECK(project->open(controlPath,error));
         CHECK(cell->text()=="12.5" && mode->currentIndex()==1);
+        CHECK(gear->text()=="0.85" && wheel->text()=="1985.2" && slip->text()=="-5");
         CHECK(project->capture(error)==edited);
         auto invalid=edited;
         invalid["controls"]=QJsonObject{{"boost",QJsonObject{{"boostTableOpenLoop.0.0",101}}}};
