@@ -4941,9 +4941,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *sportRoot=section("Motorsport");
     draftLink(sportRoot,"Anti-lag","als");
     draftLink(sportRoot,"Launch control","launch");
-    unavailable(sportRoot,{"Rolling launch"});
+    draftLink(sportRoot,"Rolling launch","rolling");
     draftLink(sportRoot,"Shift cut","shift");
-    unavailable(sportRoot,{"Power management"});
+    draftLink(sportRoot,"Power management","power");
     auto *speedRoot=section("Speed / Gear");
     for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
     draftLink(speedRoot,"Gear setup","gear");

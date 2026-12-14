@@ -246,6 +246,53 @@ class TnDraft final : public QWidget {
         {"tractionCut","Ignition cut|Corte de ignição|Zündunterbrechung",{
             {"tractionControlIgnitionSkip","Ignition cut|Corte de ignição|Zündunterbrechung","%",0,100,0,1,6,6,{}},
         }},
+        {"rolling","Rolling launch|Arranque em movimento|Rollender Start",{
+            {"rollingMode","Mode|Modo|Modus","",0,10000,2,0,1,1,{"false","rpmLock","speedLock"}},
+            {"rollingInput","Activation|Ativação|Aktivierung","",0,10000,2,0,1,1,{"digitalSwitch","internalSwitch"}},
+            {"rollingMinRpm","Minimum engine speed|Rotação mínima|Mindestdrehzahl","RPM",0,100000,0,0,1,1,{}},
+            {"rollingMinSpeed","Minimum speed|Velocidade mínima|Mindestgeschwindigkeit","km/h",0,3000,2,0,1,1,{}},
+            {"rollingRetard","Maximum ignition retard|Atraso máximo da ignição|Maximale Spätverstellung","°",0,180,2,0,1,1,{}},
+            {"rollingCut","Maximum ignition cut|Corte máximo de ignição|Maximale Zündunterbrechung","%",0,100,2,0,1,1,{}},
+            {"rollingFuel","Added fuel|Combustível adicional|Zusatzkraftstoff","%",0,1000,2,0,1,1,{}},
+            {"rollingP","P","",0,10000,4,0,1,1,{}},
+            {"rollingI","I","",0,10000,4,0,1,1,{}},
+        }},
+        {"power","Power management|Gestão de potência|Leistungsregelung",{
+            {"powerEnable","Enable|Ativar|Aktivieren","",0,10000,2,0,1,1,{"false","Always Active","digitalSwitch"}},
+            {"timerSource","Timer start|Início da contagem|Timerstart","",0,10000,2,0,1,1,{"launchSwitchOff","launchOff","clutchOff","brakeOff","moving"}},
+            {"timerPause","Pause below TPS|Pausar abaixo de TPS|Pause unter TPS","%",0,100,2,0,1,1,{}},
+            {"timedLimit","Limit after launch|Limite após arranque|Begrenzung nach Start","",0,10000,2,0,1,1,{"false","true"}},
+            {"speedPower","Speed control|Controlo por velocidade|Geschwindigkeitsregelung","",0,10000,2,0,1,1,{"false","true"}},
+            {"powerMethod","Cut method|Método de corte|Unterbrechungsart","",0,10000,2,0,1,1,{"Spark","Fuel"}},
+            {"powerGear","Disable above gear|Desativar acima da mudança|Deaktivieren oberhalb Gang","",0,10,0,0,1,1,{}},
+            {"powerSpeed","Disable above speed|Desativar acima de|Deaktivieren über","km/h",0,3000,2,0,1,1,{}},
+            {"advanceAllowed","Allow ignition advance|Permitir avanço da ignição|Frühzündung zulassen","",0,10000,2,0,1,1,{"false","true"}},
+            {"powerActivation","Activation|Ativação|Aktivierung","",0,10000,2,0,1,1,{"onTimer","Always Active"}},
+        }},
+        {"powerTimed","After launch|Após arranque|Nach Start",{
+            {"launchTimeBins","Time after launch|Tempo após arranque|Zeit nach Start","s",0,10000,3,0,1,8,{}},
+            {"launchCutCurve","Cut|Corte|Unterbrechung","%",0,100,2,0,1,8,{}},
+            {"launchRetardCurve","Ignition retard|Atraso da ignição|Spätverstellung","°",0,180,2,0,1,8,{}},
+        }},
+        {"powerTarget","Target|Alvo|Sollwert",{
+            {"powerSource","Target source|Origem do alvo|Sollwertquelle","",0,10000,2,0,1,1,{"Driven","shaft"}},
+            {"powerTimeBins","Time after launch|Tempo após arranque|Zeit nach Start","s",0,10000,3,0,1,8,{}},
+            {"powerTargetSpeed","Driven wheel speed|Velocidade das rodas motrizes|Radgeschwindigkeit","km/h",0,3000,2,0,1,8,{}},
+            {"powerTargetRpm","Driveshaft speed|Rotação do veio|Kardanwellendrehzahl","RPM",0,100000,0,0,1,8,{}},
+            {"powerCorrection","Target correction|Correção do alvo|Sollwertkorrektur","",-100000,100000,2,0,1,8,{}},
+        }},
+        {"powerDeviation","Deviation|Desvio|Abweichung",{
+            {"powerErrorBins","Deviation|Desvio|Abweichung","",-100000,100000,2,0,1,8,{}},
+            {"powerCutCurve","Cut|Corte|Unterbrechung","%",0,100,2,0,1,8,{}},
+            {"powerRetardCurve","Timing correction|Correção da ignição|Zündwinkelkorrektur","°",-180,180,2,0,1,8,{}},
+        }},
+        {"powerAdder","Power adder|Potência adicional|Zusatzleistung",{
+            {"adderEnabled","Enable|Ativar|Aktivieren","",0,10000,2,0,1,1,{"false","true"}},
+            {"adderMin","Minimum|Mínimo|Minimum","",-100000,100000,2,0,1,8,{}},
+            {"adderMax","Maximum|Máximo|Maximum","",-100000,100000,2,0,1,8,{}},
+            {"adderUp","Ramp up|Subida|Anstieg","",0,100000,2,0,1,8,{}},
+            {"adderDown","Ramp down|Descida|Abfall","",0,100000,2,0,1,8,{}},
+        }},
         };
         return groups;
     }
@@ -259,6 +306,17 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"rpmLock","RPM lock|Manter rotação|Drehzahl halten"},
+            {"speedLock","Speed lock|Manter velocidade|Geschwindigkeit halten"},
+            {"digitalSwitch","Digital input|Entrada digital|Digitaleingang"},
+            {"internalSwitch","Internal output|Saída interna|Interner Ausgang"},
+            {"launchSwitchOff","Launch switch released|Botão de arranque solto|Starttaste losgelassen"},
+            {"launchOff","Launch control released|Controlo de arranque desativado|Startregelung beendet"},
+            {"clutchOff","Clutch released|Embraiagem solta|Kupplung gelöst"},
+            {"brakeOff","Transbrake released|Transbrake solto|Transbrake gelöst"},
+            {"moving","Speed detected|Velocidade detetada|Geschwindigkeit erkannt"},
+            {"onTimer","Timer start|Início da contagem|Timerstart"},
+            {"shaft","Driveshaft RPM|Rotação do veio|Kardanwellendrehzahl"},
             {"Driven","Driven wheels|Rodas motrizes|Antriebsräder"},
             {"Undriven","Undriven wheels|Rodas não motrizes|Nicht angetriebene Räder"},
             {"Fuel","Fuel cut|Corte de combustível|Kraftstoffabschaltung"},
@@ -402,6 +460,40 @@ class TnDraft final : public QWidget {
                 form->addRow(table);
             }
         }
+        if(g.id=="powerTarget"){
+            auto *create=new QPushButton(tr3("Create base curve|Criar curva base|Basiskurve erstellen"));
+            create->setObjectName("createPowerCurve");
+            form->addRow(create);
+            connect(create,&QPushButton::clicked,this,[this]{
+                auto *source=cells.value("powerSource").choice;
+                const bool rpm=source->currentData()=="shaft";
+                QDialog dialog(this);
+                dialog.setWindowTitle(tr3("Linear base curve|Curva base linear|Lineare Basiskurve"));
+                auto *rows=new QFormLayout(&dialog);
+                auto *time=new QDoubleSpinBox;time->setRange(0.007,10000);time->setDecimals(3);time->setMinimum(0.007);
+                time->setSuffix(" s");rows->addRow(tr3("Duration|Duração|Dauer"),time);
+                auto *first=new QDoubleSpinBox;auto *last=new QDoubleSpinBox;
+                for(auto *box:{first,last}){
+                    box->setRange(0,rpm?100000:3000);box->setDecimals(rpm?0:2);
+                    box->setSuffix(rpm?" RPM":" km/h");
+                }
+                rows->addRow(tr3("Start|Início|Start"),first);
+                rows->addRow(tr3("End|Fim|Ende"),last);
+                auto *warning=new QLabel(tr3("Replaces time and selected target.|Substitui o tempo e o alvo selecionado.|Ersetzt Zeit und gewählten Sollwert."));
+                rows->addRow(warning);
+                auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+                rows->addRow(buttons);
+                connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+                connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+                if(dialog.exec()!=QDialog::Accepted)return;
+                for(int i=0;i<8;i++){
+                    const auto suffix=".0."+QString::number(i);
+                    cells.value("powerTimeBins"+suffix).number->setText(QString::number(time->value()*i/7.,'f',3));
+                    const double v=first->value()+(last->value()-first->value())*i/7.;
+                    cells.value((rpm?"powerTargetRpm":"powerTargetSpeed")+suffix).number->setText(QString::number(v,'f',rpm?0:2));
+                }
+            });
+        }
         layout->addStretch();
         scroll->setWidget(body);
         tabs->addTab(scroll,tr3(g.title));
@@ -428,11 +520,18 @@ public:
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
     }
     static QString inconsistent(const QJsonObject &values){
+        for(const auto &key:QStringList{"launchCutCurve.0.7","launchRetardCurve.0.7"})
+            if(values.contains(key) && values[key].toDouble()!=0)return key+" = 0";
+        for(int i=0;i<8;++i){
+            const auto suffix=".0."+QString::number(i);
+            const auto lo=values.value("adderMin"+suffix),hi=values.value("adderMax"+suffix);
+            if(lo.isDouble() && hi.isDouble() && lo.toDouble()>hi.toDouble())return "Minimum / Maximum";
+        }
         if(values.contains("slipX") && values["slipX"]==values["slipY"])return "X / Y";
         if(values["dualPid"]=="true" && values.contains("pidLow") && values.contains("pidHigh")
            && values["pidLow"].toDouble()>=values["pidHigh"].toDouble())return "pidLow / pidHigh";
-        for(const auto &key:QStringList{"slipXBins","slipYBins","limitBins","throttleLimitBins","cutBins"}){
-            double previous=-1;
+        for(const auto &key:QStringList{"slipXBins","slipYBins","limitBins","throttleLimitBins","cutBins","powerTimeBins","launchTimeBins","powerErrorBins"}){
+            double previous=-1e100;
             for(int i=0;i<8;++i){
                 auto v=values.value(key+".0."+QString::number(i));
                 if(v.isUndefined())continue;
@@ -447,7 +546,7 @@ public:
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power"};
         for(auto part=data.begin();part!=data.end();++part){
             if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
             const auto values=part.value().toObject();
@@ -481,6 +580,8 @@ public:
         bar->addWidget(open);bar->addWidget(save);bar->addWidget(state,1);
         auto *note=new QLabel(tr3("Proteus F4 • Saved with the project (.tnproj). No ECU writes.|Proteus F4 • Guardado no projeto (.tnproj). Sem escrita na ECU.|Proteus F4 • Im Projekt (.tnproj) gespeichert. Kein Schreiben auf die ECU."));
         if(id=="traction" || id=="slip")note->setText(note->text()+"  "+tr3("Requires two wheel speeds.|Requer duas velocidades de roda.|Zwei Raddrehzahlen erforderlich."));
+        if(id=="power")note->setText(note->text()+"  "+tr3("Speed control requires a fast wheel or driveshaft signal.|O controlo por velocidade requer sinal rápido da roda ou do veio.|Schnelles Rad- oder Wellensignal für Geschwindigkeitsregelung erforderlich."));
+        if(id=="rolling")note->setText(note->text()+"  "+tr3("Requires a momentary switch or internal trigger.|Requer botão de pressão ou sinal interno.|Taster oder internes Signal erforderlich."));
         note->setStyleSheet("color:#ffc45b;padding:3px;");
         note->setWordWrap(true);
         layout->addWidget(note);
@@ -499,6 +600,21 @@ public:
             connect(source,&QComboBox::currentIndexChanged,this,refresh);
             refresh();
         };
+        if(id=="power"){
+            depends("timedLimit","true",{"launchTimeBins","launchCutCurve","launchRetardCurve"});
+            depends("powerSource","Driven",{"powerTargetSpeed"});
+            depends("powerSource","shaft",{"powerTargetRpm"});
+            depends("adderEnabled","true",{"adderMin","adderMax","adderUp","adderDown"});
+            auto *source=cells.value("powerSource").choice;
+            auto refreshPower=[=]{
+                const bool on=cells.value("speedPower").choice->currentData()=="true";
+                tabs->setTabEnabled(2,on);tabs->setTabEnabled(3,on);tabs->setTabEnabled(4,on);
+                findChild<QPushButton*>("createPowerCurve")->setEnabled(on && source->currentIndex()>0);
+            };
+            connect(source,&QComboBox::currentIndexChanged,this,refreshPower);
+            connect(cells.value("speedPower").choice,&QComboBox::currentIndexChanged,this,refreshPower);
+            refreshPower();
+        }
         if(id=="limiter"){
             depends("topMode","Fixed",{"topSpeed"});
             depends("topMode","Table",{"limitBins","limitTable"});

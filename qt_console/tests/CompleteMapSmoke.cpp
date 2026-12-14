@@ -149,7 +149,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
         const auto previous=project->capture(error);
-        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0}};
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
             CHECK(item && !item->isDisabled());
@@ -159,6 +159,23 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *draft=dynamic_cast<tunuino::TnDraft*>(active->widget());
             CHECK(draft && draft->objectName()=="tnDraft_"+item->data(0,Qt::UserRole+9).toString());
             CHECK(draft->snapshot(error)["values"].toObject().isEmpty());
+            if(pair.first==7 && pair.second==2){
+                auto *mode=draft->findChild<QComboBox*>("f4_rollingMode");
+                CHECK(mode && mode->findData("rpmLock")>0 && mode->findData("speedLock")>0);
+            }
+            if(pair.first==7 && pair.second==4){
+                auto *enable=draft->findChild<QComboBox*>("f4_speedPower");
+                auto *source=draft->findChild<QComboBox*>("f4_powerSource");
+                auto *curve=draft->findChild<QPushButton*>("createPowerCurve");
+                auto *end=draft->findChild<QLineEdit*>("f4_launchCutCurve.0.7");
+                CHECK(enable && source && curve && end && !curve->isEnabled());
+                enable->setCurrentIndex(enable->findData("true"));
+                source->setCurrentIndex(source->findData("shaft"));
+                CHECK(curve->isEnabled());
+                end->setText("1");CHECK(draft->snapshot(error).isEmpty());
+                end->setText("0");CHECK(!draft->snapshot(error).isEmpty());
+                end->clear();source->setCurrentIndex(0);enable->setCurrentIndex(0);
+            }
             if(pair.first==8 && pair.second==3)CHECK(draft->findChild<QLineEdit*>("f4_gearRatio10"));
             if(pair.first==8 && pair.second==4){
                 CHECK(qRound(tunuino::TnDraft::nominalMm(205,55,16))==1985);
@@ -493,6 +510,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         auto *distance=window.findChild<QComboBox*>("f4_distanceReset");
         auto *limit=window.findChild<QLineEdit*>("f4_switchedLimit1");
         CHECK(gear && wheel && slip && target && distance && limit);
+        auto *rolling=window.findChild<QComboBox*>("f4_rollingMode");
+        auto *power=window.findChild<QLineEdit*>("f4_timerPause");
+        CHECK(rolling && power);rolling->setCurrentIndex(1);power->setText("12.5");
         target->setText("7.5");distance->setCurrentIndex(2);limit->setText("85");
         gear->setText("0.85");wheel->setText("1985.2");slip->setText("-5");
         mode->setCurrentIndex(1);cell->setText("12,5");
@@ -504,6 +524,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         CHECK(cell->text().isEmpty() && mode->currentIndex()==0);
         CHECK(project->open(controlPath,error));
         CHECK(cell->text()=="12.5" && mode->currentIndex()==1);
+        CHECK(rolling->currentIndex()==1 && power->text()=="12.50");
         CHECK(target->text()=="7.50" && distance->currentIndex()==2 && limit->text()=="85.00");
         CHECK(gear->text()=="0.85" && wheel->text()=="1985.2" && slip->text()=="-5");
         CHECK(project->capture(error)==edited);
