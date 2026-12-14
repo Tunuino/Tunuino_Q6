@@ -275,7 +275,14 @@ void GraphLogWidget::rebuildPlots() {
                 auto *remove=menu.addAction(tr("Remove graph"));remove->setEnabled(layout_[size_t(tabIndex)].charts.size()>1);
                 menu.addSeparator();auto *lines=menu.addAction(tr("Change line style"));
                 auto *full=menu.addAction(tr("Zoom full out"));auto *clearSelection=menu.addAction(tr("Clear selected time range"));
+                QAction *baseline=nullptr;
+                if(importPowerCurve){
+                    menu.addSeparator();
+                    baseline=menu.addAction(powerCurveLabel?powerCurveLabel():tr("Import selection into Power management"));
+                    baseline->setEnabled(view_.selectionBegin>=0 && view_.selectionEnd>=0 && view_.selectionBegin!=view_.selectionEnd);
+                }
                 const auto *chosen=menu.exec(pos);
+                if(baseline && chosen==baseline){importPowerCurve();return;}
                 if(chosen==setup)configureChart(tabIndex,chartIndex);
                 else if(chosen==full)fit();else if(chosen==clearSelection)selectRange(-1,-1);
                 else if(chosen==lines) {layout_[size_t(tabIndex)].dots=!layout_[size_t(tabIndex)].dots;saveLayout();rebuildPlots();refresh();}

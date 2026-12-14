@@ -4944,6 +4944,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     draftLink(sportRoot,"Rolling launch","rolling");
     draftLink(sportRoot,"Shift cut","shift");
     draftLink(sportRoot,"Power management","power");
+    auto *powerEntry=sportRoot->child(sportRoot->childCount()-1);
     auto *speedRoot=section("Speed / Gear");
     for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
     draftLink(speedRoot,"Gear setup","gear");
@@ -5059,6 +5060,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
         auto *source=findPage(entry->data(0,Qt::UserRole).toString());
         if(source && !source->isDisabled() && ecuSelection->proteus())openNavigationPage(source,0);
+    };
+    graphLog->powerCurveLabel=[=]()->QString{
+        return consoleWords->code=="pt"?QStringLiteral("Importar seleção para gestão de potência"):
+            consoleWords->code=="de"?QStringLiteral("Auswahl in Leistungsregelung importieren"):
+            QStringLiteral("Import selection into Power management");
+    };
+    graphLog->importPowerCurve=[=]{
+        if(!ecuSelection->proteus())return;
+        const double start=graphLog->view().selectionBegin,end=graphLog->view().selectionEnd;
+        launchTunePage(powerEntry,0);
+        auto page=drafts->value("power");
+        if(!page)return;
+        tuneTree->setCurrentItem(powerEntry);
+        if(auto *editor=dynamic_cast<tunuino::TnDraft*>(page->widget()))
+            editor->importLog(graphLog->samples(),start,end,true);
     };
     connect(tuneTree,&QTreeWidget::itemClicked,this,launchTunePage);
     connect(tuneTree,&QTreeWidget::customContextMenuRequested,this,[=](const QPoint &pos){

@@ -1,4 +1,6 @@
 #pragma once
+#include "../logging/LogData.h"
+#include <QInputDialog>
 #include <QWidget>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -464,6 +466,22 @@ class TnDraft final : public QWidget {
             auto *create=new QPushButton(tr3("Create base curve|Criar curva base|Basiskurve erstellen"));
             create->setObjectName("createPowerCurve");
             form->addRow(create);
+            auto *importButton=new QPushButton(tr3("Import CSV baseline|Importar curva CSV|CSV-Basiskurve importieren"));
+            importButton->setObjectName("importPowerCurve");
+            form->addRow(importButton);
+            connect(importButton,&QPushButton::clicked,this,[this]{
+                const auto path=QFileDialog::getOpenFileName(this,"Power management",{},"CSV (*.csv)");
+                if(path.isEmpty())return;
+                QFile file(path);
+                if(!file.open(QIODevice::ReadOnly)||file.size()>16*1024*1024){
+                    QMessageBox::warning(this,"CSV",tr3("Cannot read file (16 MB maximum).|Erro de leitura (máximo 16 MB).|Lesefehler (max. 16 MB)."));return;
+                }
+                std::vector<LogSample> data;std::string error;
+                if(!decodeLogCsv(file.readAll().toStdString(),data,error)){
+                    QMessageBox::warning(this,"CSV",QString::fromStdString(error)+"\n"+QString::fromLatin1(LogCsvHeader)+",driven_kph,shaft_rpm");return;
+                }
+                importLog(data,data.front().seconds,data.back().seconds,false);
+            });
             connect(create,&QPushButton::clicked,this,[this]{
                 auto *source=cells.value("powerSource").choice;
                 const bool rpm=source->currentData()=="shaft";
@@ -515,6 +533,91 @@ class TnDraft final : public QWidget {
         return tr3("Invalid value|Valor inválido|Ungültiger Wert")+" — "+key;
     }
 public:
+    struct Baseline {
+        std::array<double,8> time{},value{};
+    };
+    static bool baseline(const std::vector<LogSample> &samples,double start,double end,bool rpm,Baseline &out){
+        if(!std::isfinite(start)||!std::isfinite(end)||start<0||end<0)return false;
+        if(start>end)std::swap(start,end);
+        auto first=std::lower_bound(samples.begin(),samples.end(),start,[](const LogSample &s,double t){return s.seconds<t;});
+        auto last=std::upper_bound(first,samples.end(),end,[](double t,const LogSample &s){return t<s.seconds;});
+        if(last-first<2)return false;
+        --last;
+        auto get=[rpm](const LogSample &s){return rpm?s.shaftRpm:s.drivenKph;};
+        for(auto it=first;it<=last;++it){
+            if(!std::isfinite(it->seconds)||(it!=first && it->seconds<=(it-1)->seconds))return false;
+            const double n=get(*it);
+            if(!std::isfinite(n)||n<0||n>(rpm?100000:3000))return false;
+        }
+        const double duration=last->seconds-first->seconds;
+        if(duration<0.007 || duration>10000)return false;
+        Baseline curve;
+        auto right=first+1;
+        for(int i=0;i<8;i++){
+            const double elapsed=duration*(i/7.);
+            const double t=first->seconds+elapsed;
+            while(right<last && right->seconds<t)++right;
+            const auto &left=*(right-1);
+            const double ratio=(t-left.seconds)/(right->seconds-left.seconds);
+            curve.time[i]=std::round(elapsed*1000)/1000;
+            curve.value[i]=i==0?get(*first):i==7?get(*last):get(left)+(get(*right)-get(left))*ratio;
+            if(i && curve.time[i]<=curve.time[i-1])return false;
+        }
+        out=curve;return true;
+    }
+    void previewCurve(const Baseline &curve,bool rpm){
+        QDialog dlg(this);
+        dlg.setWindowTitle(tr3("Import baseline|Importar curva base|Basiskurve importieren"));
+        auto *layout=new QVBoxLayout(&dlg);
+        auto *table=new QTableWidget(8,3);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        table->setHorizontalHeaderLabels({"s",tr3("Current|Atual|Aktuell"),rpm?"shaft_rpm":"driven_kph"});
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        table->setMinimumSize(420,310);
+        const QString key=rpm?"powerTargetRpm":"powerTargetSpeed";
+        for(int i=0;i<8;++i){
+            const auto suffix=".0."+QString::number(i);
+            table->setItem(i,0,new QTableWidgetItem(QString::number(curve.time[i],'f',3)));
+            table->setItem(i,1,new QTableWidgetItem(cells.value(key+suffix).number->text()));
+            table->setItem(i,2,new QTableWidgetItem(QString::number(curve.value[i],'f',rpm?0:2)));
+        }
+        layout->addWidget(table);
+        auto *note=new QLabel(tr3("Replaces the shared time axis and selected target. Check the other curve and corrections.|Substitui o eixo temporal comum e o alvo selecionado. Revê a outra curva e as correções.|Ersetzt Zeitachse und gewählten Sollwert. Andere Kurve und Korrekturen prüfen."));
+        note->setWordWrap(true);layout->addWidget(note);
+        auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+        buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+        layout->addWidget(buttons);
+        connect(buttons,&QDialogButtonBox::accepted,&dlg,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dlg,&QDialog::reject);
+        if(dlg.exec()!=QDialog::Accepted)return;
+        auto *source=cells.value("powerSource").choice;
+        source->setCurrentIndex(source->findData(rpm?"shaft":"Driven"));
+        for(int i=0;i<8;++i){
+            const auto suffix=".0."+QString::number(i);
+            cells.value("powerTimeBins"+suffix).number->setText(table->item(i,0)->text());
+            cells.value(key+suffix).number->setText(table->item(i,2)->text());
+        }
+        tabs->setCurrentIndex(2);
+    }
+    void importLog(const std::vector<LogSample> &samples,double start,double end,bool selected){
+        Baseline wheel,shaft;
+        const bool hasWheel=baseline(samples,start,end,false,wheel);
+        const bool hasShaft=baseline(samples,start,end,true,shaft);
+        auto *source=cells.value("powerSource").choice;
+        bool rpm=source->currentData()=="shaft";
+        if(selected && hasWheel!=hasShaft)rpm=hasShaft;
+        if(!(rpm?hasShaft:hasWheel)){
+            QMessageBox::information(this,"Power management",tr3("Missing or invalid data. Use a continuous interval with the required channel.|Dados inválidos ou em falta. Seleciona um intervalo contínuo com o canal necessário.|Fehlende oder ungültige Daten. Durchgehenden Bereich mit erforderlichem Kanal wählen.")+"\n"+(selected?"driven_kph / shaft_rpm":rpm?"shaft_rpm":"driven_kph"));
+            return;
+        }
+        if(selected && hasWheel && hasShaft){
+            bool ok=false;
+            const auto channel=QInputDialog::getItem(this,"Power management",tr3("Source|Origem|Quelle"),{"driven_kph","shaft_rpm"},rpm?1:0,false,&ok);
+            if(!ok)return;
+            rpm=channel=="shaft_rpm";
+        }
+        previewCurve(rpm?shaft:wheel,rpm);
+    }
     static double nominalMm(double width,double profile,double rim){
         if(width<=0 || profile<=0 || rim<=0)return 0;
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
@@ -608,7 +711,8 @@ public:
             auto *source=cells.value("powerSource").choice;
             auto refreshPower=[=]{
                 const bool on=cells.value("speedPower").choice->currentData()=="true";
-                tabs->setTabEnabled(2,on);tabs->setTabEnabled(3,on);tabs->setTabEnabled(4,on);
+                tabs->setTabEnabled(3,on);tabs->setTabEnabled(4,on);
+                findChild<QPushButton*>("importPowerCurve")->setEnabled(source->currentIndex()>0);
                 findChild<QPushButton*>("createPowerCurve")->setEnabled(on && source->currentIndex()>0);
             };
             connect(source,&QComboBox::currentIndexChanged,this,refreshPower);

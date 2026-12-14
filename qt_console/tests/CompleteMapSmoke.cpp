@@ -172,6 +172,35 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 enable->setCurrentIndex(enable->findData("true"));
                 source->setCurrentIndex(source->findData("shaft"));
                 CHECK(curve->isEnabled());
+                {
+                    std::vector<tunuino::LogSample> samples(3),parsed;
+                    for(int i=0;i<3;i++){
+                        samples[i].seconds=10+i*3.5;samples[i].values[0]=4000;
+                        samples[i].shaftRpm=1000+350*i;samples[i].drivenKph=35*i;
+                    }
+                    std::string csvError;
+                    CHECK(tunuino::decodeLogCsv(tunuino::encodeLogCsv(samples),parsed,csvError));
+                    tunuino::TnDraft::Baseline base;
+                    CHECK(tunuino::TnDraft::baseline(parsed,17,10,true,base));
+                    CHECK(base.time[0]==0 && base.time[7]==7 && base.value[3]==1300);
+                    CHECK(tunuino::TnDraft::baseline(parsed,10,17,false,base));
+                    CHECK(base.value[7]==70);
+                    parsed[1].shaftRpm=std::numeric_limits<double>::quiet_NaN();
+                    CHECK(!tunuino::TnDraft::baseline(parsed,10,17,true,base));
+                    CHECK(!tunuino::TnDraft::baseline(parsed,10,10,false,base));
+                    auto *last=draft->findChild<QLineEdit*>("f4_powerTargetSpeed.0.7");
+                    CHECK(last && last->text().isEmpty());
+                    QTimer::singleShot(0,draft,[]{auto *dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(dlg)dlg->reject();});
+                    draft->previewCurve(base,false);
+                    CHECK(last->text().isEmpty());
+                    QTimer::singleShot(0,draft,[]{auto *dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(dlg)dlg->accept();});
+                    draft->previewCurve(base,false);
+                    CHECK(last->text()=="70.00" && source->currentData()=="Driven");
+                    for(int i=0;i<8;i++){
+                        draft->findChild<QLineEdit*>("f4_powerTimeBins.0."+QString::number(i))->clear();
+                        draft->findChild<QLineEdit*>("f4_powerTargetSpeed.0."+QString::number(i))->clear();
+                    }
+                }
                 end->setText("1");CHECK(draft->snapshot(error).isEmpty());
                 end->setText("0");CHECK(!draft->snapshot(error).isEmpty());
                 end->clear();source->setCurrentIndex(0);enable->setCurrentIndex(0);

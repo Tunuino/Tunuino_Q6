@@ -28,6 +28,8 @@ public:
     const std::vector<LogSample> &samples()const{return samples_;}
     const LogViewState &view()const{return view_;}
     std::function<void(const LogSample*)> inspectionChanged;
+    std::function<void()> importPowerCurve;
+    std::function<QString()> powerCurveLabel;
     std::pair<double,double> axisRange(int channel)const;
     quint64 revision()const{return revision_;}
     void selectRange(double begin,double end);
