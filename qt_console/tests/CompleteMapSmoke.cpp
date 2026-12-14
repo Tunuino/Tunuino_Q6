@@ -31,6 +31,7 @@
 #include <QScrollBar>
 #include <QImage>
 #include <QLabel>
+#include "parameters/F4Draft.h"
 #include <QPushButton>
 #include <QApplication>
 #include <QSplitter>
@@ -144,7 +145,36 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(7)->childCount()==5);
     CHECK(indexTree->topLevelItem(8)->childCount()>=7);
     CHECK(indexTree->topLevelItem(9)->childCount()==7 && !indexTree->topLevelItem(9)->isDisabled());
-    CHECK(indexTree->topLevelItem(9)->child(0)->isDisabled());
+    CHECK(!indexTree->topLevelItem(9)->child(0)->isDisabled());
+    CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
+    {
+        const auto previous=project->capture(error);
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{9,0}};
+        for(auto pair:pages){
+            auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
+            CHECK(item && !item->isDisabled());
+            indexTree->itemClicked(item,0);app.processEvents();
+            auto *active=window.findChild<QMdiArea*>()->activeSubWindow();
+            CHECK(active);
+            auto *draft=dynamic_cast<tunuino::F4Draft*>(active->widget());
+            CHECK(draft && draft->objectName()=="f4Draft_"+item->data(0,Qt::UserRole+9).toString());
+            CHECK(draft->snapshot(error)["values"].toObject().isEmpty());
+            if(pair.first==6){
+                auto *grid=draft->findChild<QTableWidget*>("grid_boostTableOpenLoop");
+                CHECK(grid && grid->rowCount()==8 && grid->columnCount()==8);
+                auto *field=draft->findChild<QLineEdit*>("f4_boostTableOpenLoop.0.0");
+                CHECK(field);
+                field->setText("10,5");auto doc=draft->snapshot(error);CHECK(error.isEmpty());
+                field->setText("100.5");CHECK(draft->snapshot(error).isEmpty());
+                CHECK(draft->restore(doc,error) && field->text()=="10.5");
+                doc["section"]="idle";CHECK(!draft->restore(doc,error) && field->text()=="10.5");
+                CHECK(draft->restore({{"format","Tunuino.F4Draft.1"},{"section","boost"},{"values",QJsonObject{}}},error));
+            }
+            active->hide();
+        }
+        CHECK(project->capture(error)==previous);
+        indexTree->itemClicked(indexTree->topLevelItem(0),0);
+    }
     CHECK(indexTree->topLevelItem(11)->childCount()>0 && indexTree->topLevelItem(12)->childCount()>0);
     CHECK(window.findChild<QDockWidget*>("LiveSummaryDock"));
     CHECK(window.findChild<QLabel*>("summary_MAP"));

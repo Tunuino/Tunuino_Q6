@@ -14,6 +14,7 @@
 #include "calibration/UaefiPinoutWidget.h"
 #include "ui/WriteButtonState.h"
 #include "MainWindow.h"
+#include "parameters/F4Draft.h"
 #include "workspace/DesktopController.h"
 #include "ui/GeneralOptions.h"
 #include "calibration/SensitivityCurve.h"
@@ -426,6 +427,8 @@ namespace {
 struct ConsoleWords {
     QString code=QSettings().value("interface/language","en").toString();
     QHash<QString,QStringList> labels{
+        {"Idle control settings",{"Definições de ralenti","Leerlaufeinstellungen"}},
+        {"Boost control settings",{"Definições do turbo","Ladedruckeinstellungen"}},
         {"Autoconnect / Work online",{QString::fromUtf8(u8"Ligação automática / Trabalhar online"),"Automatisch verbinden / Online arbeiten"}},
         {"Open log files",{"Abrir ficheiros de registo",QString::fromUtf8(u8"Protokolldateien öffnen")}},
         {"Finish the current operation first",{QString::fromUtf8(u8"Termine primeiro a operação em curso"),QString::fromUtf8(u8"Zuerst den laufenden Vorgang abschließen")}},
@@ -4900,15 +4903,27 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             leaf->setDisabled(true);
         }
     };
-    addPageLink(section("Idle control"),findPage("outputs.pwm"));
-    addPageLink(section("Boost control"),findPage("outputs.pwm"));
+    const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
+    const auto draftLink=[=](QTreeWidgetItem *root,QString title,QString id){
+        auto *entry=new QTreeWidgetItem(root,QStringList{title});
+        entry->setData(0,Qt::UserRole+9,id);
+        entry->setData(0,Qt::UserRole+8,true);
+        entry->setToolTip(0,"Proteus F4 • Offline");
+    };
+    draftLink(section("Idle control"),"Idle control settings","idle");
+    draftLink(section("Boost control"),"Boost control settings","boost");
     auto *sportRoot=section("Motorsport");
-    unavailable(sportRoot,{"Anti-lag","Launch control","Rolling launch","Shift cut","Power management"});
+    draftLink(sportRoot,"Anti-lag","als");
+    draftLink(sportRoot,"Launch control","launch");
+    unavailable(sportRoot,{"Rolling launch"});
+    draftLink(sportRoot,"Shift cut","shift");
+    unavailable(sportRoot,{"Power management"});
     auto *speedRoot=section("Speed / Gear");
     for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
     unavailable(speedRoot,{"Gear setup","Wheel setup","Speed limiter","Distance counters","Traction control","Target slip"});
     auto *canRoot=section("CAN Bus");
-    unavailable(canRoot,{"CAN Bus settings","CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});
+    draftLink(canRoot,"CAN Bus settings","can");
+    unavailable(canRoot,{"CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
@@ -5000,6 +5015,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
         if(!entry->childCount())home->hide();
         if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
+        const auto draftId=entry->data(0,Qt::UserRole+9).toString();
+        if(!draftId.isEmpty()){
+            auto &draft=(*drafts)[draftId];
+            if(!draft)draft=toolWindow(new tunuino::F4Draft(draftId,consoleWords->code),uiText(entry->text(0))+" • Offline");
+            showTool(draft.data());
+            return;
+        }
         auto *source=findPage(entry->data(0,Qt::UserRole).toString());
         if(source && !source->isDisabled() && ecuSelection->proteus())openNavigationPage(source,0);
     };
