@@ -4241,7 +4241,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *desktopController=new tunuino::DesktopController(this,workspace,navigationDock,navigationTree,editMenu,desktopsMenu,windowMenu,helpMenu);
     desktopController->ensureWindow=[=](const QString &id)->QMdiSubWindow*{if(!id.startsWith("settings:"))return nullptr;bool ok=false;const int index=id.mid(9).toInt(&ok);if(!ok||(index!=4&&index!=5))return nullptr;openSettingsPage(index);return (*settingsWindows)[index];};
     desktopController->contextHelp=[=]{if(auto *window=workspace->activeSubWindow()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))return parameters->block().help;const auto text=window->widget()->toolTip();if(!text.isEmpty())return text;}if(auto *item=navigationTree->currentItem())if(!item->toolTip(0).isEmpty())return item->toolTip(0);return tr("Select a parameter window. F1 opens general help and the supported signal pinout.");};
-    QTimer::singleShot(0,desktopController,[desktopController]{desktopController->initialize();});
+    // A saved desktop must not open editors before the user chooses an ECU.
     auto *aboutAction = helpMenu->addAction(tr("About"));
     connect(aboutAction,&QAction::triggered,this,[this,ecuSelection,ecuOnline] {
         QDialog dialog(this);
@@ -5007,7 +5007,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         homeState->setText(board.isEmpty()?uiText("Select ECU"):(pt?"Ativa: ":de?"Aktiv: ":"Active: ")+board+"   /   "+connectionBadge->text());
         homePinout->setText(uiText(board=="UAefi"?"UAefi Pinout":"Proteus Pinout"));
         homePinout->setVisible(!board.isEmpty());homePinout->setEnabled(board==homeChoice->currentData().toString());
-        homeBack->setText(uiText("Close"));homeBack->setVisible(workspace->activeSubWindow()!=nullptr);
+        homeBack->setText(uiText("Close"));homeBack->setVisible(!board.isEmpty() && workspace->activeSubWindow()!=nullptr);
         home->adjustSize();
     };
     connect(homeChoice,&QComboBox::currentIndexChanged,this,[=](int index){
@@ -5022,7 +5022,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         home->hide();
     });
     connect(workspace,&QMdiArea::subWindowActivated,home,[=](QMdiSubWindow *w){
-        home->setVisible(!w);if(!w)refreshStart();
+        const bool startOnly=ecuSelection->selected().isEmpty();
+        home->setVisible(startOnly || !w);
+        if(startOnly || !w){refreshStart();home->raise();}
         if(w && w->widget()!=firmwarePage && firmwarePage->isVisible())
             if(auto *page=qobject_cast<QMdiSubWindow*>(firmwarePage->parentWidget()))page->hide();
     });
@@ -5595,6 +5597,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         applyPanelOptions();
     });
     applyLanguage();
+    const auto startOffline=[=]{
+        if(!ecuSelection->selected().isEmpty() || *ecuOnline)return;
+        for(auto *page:workspace->subWindowList())page->hide();
+        workspace->setActiveSubWindow(nullptr);
+        tuneTree->setCurrentItem(tuneStart);
+        refreshStart();
+        home->show();
+        home->raise();
+        homeChoice->setFocus();
+    };
+    startOffline();
+    QTimer::singleShot(0,this,startOffline);
     autoConnection->start();
     statusBar()->showMessage(tr("Select the project ECU first. The other ECU remains locked."));
 }
@@ -5605,6 +5619,8 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         event->ignore();return;
     }
     if(!tunuino::enabledOption("noExitAsk",true)&&QMessageBox::question(this,tr("Exit"),tr("Are you sure you want to exit the application?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes){event->ignore();return;}
-    if(auto *controller=dynamic_cast<tunuino::DesktopController*>(findChild<QObject*>("desktopController")))controller->store();
+    if(!property("selectedEcu").toString().isEmpty()){
+        if(auto *controller=dynamic_cast<tunuino::DesktopController*>(findChild<QObject*>("desktopController")))controller->store();
+    }
     QMainWindow::closeEvent(event);
 }

@@ -58,7 +58,32 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     if(!qEnvironmentVariable("TUNUINO_MENU_STYLE").isEmpty()){QFile css(qEnvironmentVariable("TUNUINO_MENU_STYLE"));CHECK(css.open(QIODevice::ReadOnly));app.setStyleSheet(QString::fromUtf8(css.readAll()));}
     QElapsedTimer elapsed;elapsed.start();const auto checkpoint=[&](const char *stage){std::cout<<"CompleteMapSmoke ["<<elapsed.elapsed()<<" ms] "<<stage<<std::endl;};
     checkpoint("construct main window");
+    const auto checkOfflineStart=[&](MainWindow &console){
+        app.processEvents();
+        auto *choice=console.findChild<QComboBox*>("startEcuChoice");
+        auto *tree=console.findChild<QTreeWidget*>("TuningIndex");
+        auto *area=console.findChild<QMdiArea*>();
+        CHECK(console.property("selectedEcu").toString().isEmpty());
+        CHECK(choice && choice->isVisible() && choice->currentIndex()==0);
+        CHECK(tree && tree->isVisible() && tree->currentItem()==tree->topLevelItem(0));
+        CHECK(area && !area->activeSubWindow());
+        for(auto *page:area->subWindowList())CHECK(page->isHidden());
+    };
+    {
+        MainWindow first;
+        first.show();
+        checkOfflineStart(first);
+        auto *choice=first.findChild<QComboBox*>("startEcuChoice");
+        choice->setCurrentIndex(choice->findData("Proteus"));
+        first.findChild<QPushButton*>("startEcuApply")->click();
+        first.findChild<QPushButton*>("startPinout")->click();
+        app.processEvents();
+        CHECK(first.findChild<QMdiArea*>()->activeSubWindow());
+        CHECK(first.close());
+        CHECK(!QSettings().value("workspace/desktops").toByteArray().isEmpty());
+    }
     MainWindow window;window.show();app.processEvents();
+    checkOfflineStart(window);
     if(!qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW").isEmpty()){
         window.showNormal();window.resize(1100,680);app.processEvents();
         const auto startShot=window.grab();
