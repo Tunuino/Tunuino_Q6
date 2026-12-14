@@ -4955,7 +4955,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     draftLink(speedRoot,"Target slip","slip");
     auto *canRoot=section("CAN Bus");
     draftLink(canRoot,"CAN Bus settings","can");
-    unavailable(canRoot,{"CAN modules","CAN protocols","CAN OBD2 input","CAN tools","CAN inputs","CAN outputs"});
+    unavailable(canRoot,{"CAN modules","CAN protocols"});
+    draftLink(canRoot,"CAN OBD2 input","obd");
+    unavailable(canRoot,{"CAN tools"});
+    draftLink(canRoot,"CAN inputs","rx");
+    draftLink(canRoot,"CAN outputs","tx");
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});

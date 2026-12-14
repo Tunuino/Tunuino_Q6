@@ -149,7 +149,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
         const auto previous=project->capture(error);
-        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0}};
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0},{9,3},{9,5},{9,6}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
             CHECK(item && !item->isDisabled());
@@ -242,7 +242,21 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 CHECK(grid->horizontalHeaderItem(0)->text()=="45");
                 axis->clear();
             }
-            if(pair.first==9)CHECK(draft->findChild<QComboBox*>("f4_canVssNbcType")->count()==7);
+            if(pair.first==9 && pair.second!=0){
+                const QString prefix=pair.second==3?"obd1":pair.second==5?"rx1":"tx1";
+                auto *id=draft->findChild<QLineEdit*>("f4_"+prefix+"Id");
+                auto *format=draft->findChild<QComboBox*>("f4_"+prefix+"Format");
+                CHECK(id && format);
+                format->setCurrentIndex(1);
+                id->setText("0x800");CHECK(draft->snapshot(error).isEmpty());
+                id->setText("0x7FF");CHECK(draft->snapshot(error)["values"].toObject()[prefix+"Id"].toInt()==2047);
+                id->clear();format->setCurrentIndex(0);
+                if(pair.second==6){
+                    CHECK(!tunuino::TnDraft::inconsistent({{"tx1V1Byte",7},{"tx1V1Type","U16"}}).isEmpty());
+                    CHECK(!tunuino::TnDraft::inconsistent({{"tx1V1Byte",0},{"tx1V1Type","U16"},{"tx1V2Byte",1},{"tx1V2Type","S8"}}).isEmpty());
+                }
+            }
+            if(pair.first==9 && pair.second==0)CHECK(draft->findChild<QComboBox*>("f4_canVssNbcType")->count()==7);
             if(pair.first==6){
                 auto *grid=draft->findChild<QTableWidget*>("grid_boostTableOpenLoop");
                 CHECK(grid && grid->rowCount()==8 && grid->columnCount()==8);

@@ -38,7 +38,8 @@ class TnDraft final : public QWidget {
     };
     struct Group {QString id,title; QList<Field> fields;};
     static const QList<Group> &catalog(){
-        static const QList<Group> groups={
+        static const QList<Group> groups=[] {
+        QList<Group> result={
         {"idle","Idle settings|Ralenti|Leerlauf",{
             {"idleMode","Control mode|Modo de controlo|Regelungsart","",0,0,0,0,1,1,{"Open Loop + Closed Loop","Open Loop"}},
             {"manIdlePosition","Manual position|Posição manual|Manuelle Stellung","%",0,100,0,0,1,1,{}},
@@ -296,6 +297,53 @@ class TnDraft final : public QWidget {
             {"adderDown","Ramp down|Descida|Abfall","",0,100000,2,0,1,8,{}},
         }},
         };
+        auto choice=[](QString key,QString label,QStringList options){
+            return Field{key,label,"",0,0,0,0,1,1,options};
+        };
+        auto number=[](QString key,QString label,double high,QString unit="",double low=0,int decimals=0){
+            return Field{key,label,unit,low,high,decimals,0,1,1,{}};
+        };
+        for(const QString &kind:QStringList{"obd","rx","tx"}){
+            const int count=kind=="obd"?1:kind=="rx"?8:4;
+            for(int i=1;i<=count;++i){
+                const QString p=kind+QString::number(i);
+                Group g{p,kind=="obd"?QString("OBD2"):QString("CAN %1 %2").arg(kind.toUpper()).arg(i),{}};
+                auto &fields=g.fields;
+                if(kind=="rx")
+                    fields<<choice(p+"Mode","Input mode|Modo de entrada|Eingangsmodus",{"false","CAN","OBD2 01","OBD2 22"});
+                else fields<<choice(p+"Enabled","Enabled|Ativo|Aktiv",{"false","true"});
+                fields<<choice(p+"Bus","Bus|Barramento|Bus",{"CAN 1","CAN 2"})
+                      <<choice(p+"Format","Identifier format|Formato do identificador|Kennungsformat",{"11 bit","29 bit"})
+                      <<number(p+"Id",kind=="obd"?"Request ID|ID do pedido|Anfrage-ID":"CAN ID",0x1fffffff,"ID");
+                if(kind=="obd"){
+                    fields<<number(p+"Response","Response ID|ID da resposta|Antwort-ID",0x1fffffff,"ID");
+                }else{
+                    fields<<choice(p+"Endian","Byte order|Ordem dos bytes|Byte-Reihenfolge",{"Little endian","Big endian"});
+                    if(kind=="rx"){
+                        fields<<number(p+"Pid","PID",65535,"ID")
+                              <<number(p+"Timeout","Timeout|Tempo limite|Zeitüberschreitung",65535,"ms")
+                              <<number(p+"Interval","Request interval|Intervalo entre pedidos|Abfrageintervall",65535,"ms",1)
+                              <<number(p+"MatchByte","Match byte|Byte de comparação|Vergleichsbyte",7)
+                              <<number(p+"Mask","Mask|Máscara|Maske",255,"ID")
+                              <<number(p+"Match","Match value|Valor de comparação|Vergleichswert",255,"ID");
+                    }else fields<<choice(p+"Rate","Send rate|Frequência de envio|Senderate",{"1 Hz","5 Hz","10 Hz","20 Hz","50 Hz","100 Hz","200 Hz","onChange"});
+                    for(int j=1;j<=(kind=="rx"?1:8);++j){
+                        const QString k=p+"V"+QString::number(j);
+                        const QString prefix=kind=="rx"?"":QString::number(j)+" · ";
+                        auto label=[&](QString title){return prefix+title.replace("|","|"+prefix);};
+                        if(kind=="tx")fields<<choice(k+"Source",label("Source|Origem|Quelle"),{"RPM","TPS","MAP","Lambda","CLT","IAT","Battery"});
+                        fields<<number(k+"Byte",label("Start byte|Byte inicial|Startbyte"),7)
+                              <<choice(k+"Type",label("Data type|Tipo de dados|Datentyp"),{"U8","S8","U16","S16","U32","S32"})
+                              <<number(k+"Mul",label("Multiplier|Multiplicador|Multiplikator"),1e6,"",-1e6,6)
+                              <<number(k+"Div",label("Divisor|Divisor|Divisor"),1e6,"",-1e6,6)
+                              <<number(k+"Offset",label("Offset|Desvio|Versatz"),1e6,"",-1e6,6);
+                    }
+                }
+                result.append(g);
+            }
+        }
+        return result;
+        }();
         return groups;
     }
     QString section;
@@ -308,6 +356,7 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"onChange","On change|Ao mudar|Bei Änderung"},
             {"rpmLock","RPM lock|Manter rotação|Drehzahl halten"},
             {"speedLock","Speed lock|Manter velocidade|Geschwindigkeit halten"},
             {"digitalSwitch","Digital input|Entrada digital|Digitaleingang"},
@@ -623,6 +672,26 @@ public:
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
     }
     static QString inconsistent(const QJsonObject &values){
+        for(const QString &kind:QStringList{"obd","rx","tx"}){
+            for(int i=1;i<=(kind=="obd"?1:kind=="rx"?8:4);++i){
+                const QString p=kind+QString::number(i);
+                if(values[p+"Format"].toString()=="11 bit" &&
+                   (values[p+"Id"].toDouble()>2047 || values[p+"Response"].toDouble()>2047))return p+" ID";
+                if(values[p+"Mode"].toString()=="OBD2 01" && values[p+"Pid"].toDouble()>255)return p+" PID";
+                unsigned used=0;
+                for(int j=1;j<=(kind=="tx"?8:1);++j){
+                    const QString k=p+"V"+QString::number(j);
+                    if(values[k+"Div"].toDouble(1)==0)return k+"Div";
+                    const int start=values[k+"Byte"].toInt(-1);
+                    const int bytes=values[k+"Type"].toString().mid(1).toInt()/8;
+                    if(start<0 || !bytes)continue;
+                    if(start+bytes>8)return k+"Byte";
+                    const unsigned mask=((1u<<bytes)-1)<<start;
+                    if(used&mask)return k+"Byte";
+                    used|=mask;
+                }
+            }
+        }
         for(const auto &key:QStringList{"launchCutCurve.0.7","launchRetardCurve.0.7"})
             if(values.contains(key) && values[key].toDouble()!=0)return key+" = 0";
         for(int i=0;i<8;++i){
@@ -649,7 +718,7 @@ public:
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd"};
         for(auto part=data.begin();part!=data.end();++part){
             if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
             const auto values=part.value().toObject();
@@ -762,7 +831,8 @@ public:
             if(c.number){
                 auto str=c.number->text().trimmed();
                 if(str.isEmpty())continue;
-                bool ok=false;double n=str.replace(',','.').toDouble(&ok);
+                bool ok=false;double n=c.spec.unit=="ID" && str.startsWith("0x",Qt::CaseInsensitive)
+                    ?str.toUInt(&ok,16):str.replace(',','.').toDouble(&ok);
                 if(!ok){error=invalid(it.key());return {};}
                 value=n;
             }else{
