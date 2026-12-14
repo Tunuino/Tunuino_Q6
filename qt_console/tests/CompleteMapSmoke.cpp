@@ -251,6 +251,27 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 id->setText("0x800");CHECK(draft->snapshot(error).isEmpty());
                 id->setText("0x7FF");CHECK(draft->snapshot(error)["values"].toObject()[prefix+"Id"].toInt()==2047);
                 id->clear();format->setCurrentIndex(0);
+                if(pair.second==5){
+                    auto *mode=draft->findChild<QComboBox*>("f4_rx1Mode");
+                    auto *pid=draft->findChild<QLineEdit*>("f4_rx1Pid");
+                    auto *timer=draft->findChild<QLineEdit*>("f4_rx1Timeout");
+                    auto *use=draft->findChild<QComboBox*>("f4_rx1UseTimeout");
+                    CHECK(mode && pid && timer && use);
+                    const auto blank=draft->snapshot(error);
+                    mode->setCurrentIndex(1);CHECK(id->isHidden());
+                    mode->setCurrentIndex(2);CHECK(!id->isHidden() && pid->isHidden());
+                    mode->setCurrentIndex(3);CHECK(!pid->isHidden());
+                    pid->setText("0x100");CHECK(draft->snapshot(error).isEmpty());
+                    mode->setCurrentIndex(4);
+                    timer->setText("1,25");
+                    use->setCurrentIndex(1);CHECK(timer->isHidden());
+                    use->setCurrentIndex(2);CHECK(!timer->isHidden());
+                    const auto rxDoc=draft->snapshot(error);
+                    CHECK(rxDoc["values"].toObject()["rx1Timeout"].toInt()==1250);
+                    CHECK(draft->restore(blank,error) && draft->restore(rxDoc,error));
+                    CHECK(timer->text()=="1.250" && !pid->isHidden());
+                    CHECK(draft->restore(blank,error));
+                }
                 if(pair.second==6){
                     auto *count=draft->findChild<QComboBox*>("f4_tx1Count");
                     auto *second=draft->findChild<QLineEdit*>("f4_tx1V2Byte");

@@ -321,6 +321,7 @@ class TnDraft final : public QWidget {
                     fields<<choice(p+"Endian","Byte order|Ordem dos bytes|Byte-Reihenfolge",{"Little endian","Big endian"});
                     if(kind=="rx"){
                         fields<<number(p+"Pid","PID",65535,"ID")
+                              <<choice(p+"UseTimeout","Use timeout|Usar tempo limite|Zeitüberwachung",{"false","true"})
                               <<number(p+"Timeout","Timeout|Tempo limite|Zeitüberschreitung",65535,"ms")
                               <<number(p+"Interval","Request interval|Intervalo entre pedidos|Abfrageintervall",65535,"ms",1)
                               <<number(p+"MatchByte","Match byte|Byte de comparação|Vergleichsbyte",7)
@@ -418,6 +419,7 @@ class TnDraft final : public QWidget {
             line->setPlaceholderText(QString::fromUtf8("—"));
             line->setMaxLength(20);
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
+            if(key.startsWith("rx") && key.endsWith("Timeout"))line->setToolTip("0 – 65.535 s");
             connect(line,&QLineEdit::textChanged,this,[this]{edited();});
             widget=line;
         }
@@ -468,7 +470,8 @@ class TnDraft final : public QWidget {
         form->setVerticalSpacing(4);
         layout->addWidget(panel);
         for(const auto &f:g.fields){
-            const auto title=tr3(f.label)+(f.unit.isEmpty()?QString():" ("+f.unit+")");
+            const auto title=tr3(f.label)+(f.unit.isEmpty() || f.unit=="ID"?QString():
+                g.id.startsWith("rx") && f.key.endsWith("Timeout")?" (s)":" ("+f.unit+")");
             if(f.cols==1){
                 auto *w=editor(f,f.key);w->setMaximumWidth(215);
                 if(g.id=="wheel" && f.unit=="mm"){
@@ -511,6 +514,33 @@ class TnDraft final : public QWidget {
                 form->addRow(new QLabel(title));
                 form->addRow(table);
             }
+        }
+        if(g.id.startsWith("rx")){
+            auto *mode=cells.value(g.id+"Mode").choice;
+            auto *timeout=cells.value(g.id+"UseTimeout").choice;
+            auto *idLabel=qobject_cast<QLabel*>(form->labelForField(cells.value(g.id+"Id").number));
+            auto *pidLabel=qobject_cast<QLabel*>(form->labelForField(cells.value(g.id+"Pid").number));
+            auto refresh=[this,mode,timeout,form,idLabel,pidLabel,id=g.id]{
+                const QString selected=mode->currentData().toString();
+                const bool obd=selected.startsWith("OBD2");
+                const bool disabled=selected=="false";
+                if(idLabel)idLabel->setText(obd?tr3("ECU response ID|ID de resposta da ECU|ECU-Antwort-ID"):"CAN ID");
+                if(pidLabel)pidLabel->setText(selected=="OBD2 22"?tr3("Extended PID|PID estendido|Erweiterte PID"):"PID");
+                for(auto it=cells.cbegin();it!=cells.cend();++it){
+                    if(!it.key().startsWith(id))continue;
+                    const QString key=it.key().mid(id.size());
+                    if(key=="Mode")continue;
+                    bool visible=!disabled;
+                    if(key=="Pid" || key=="Interval")visible=visible && (obd || selected.isEmpty());
+                    if(key=="Timeout")visible=visible && timeout->currentData().toString()!="false";
+                    const Cell &cell=it.value();
+                    QWidget *field=cell.number?static_cast<QWidget*>(cell.number):cell.choice;
+                    form->setRowVisible(field,visible);
+                }
+            };
+            connect(mode,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(timeout,&QComboBox::currentIndexChanged,panel,refresh);
+            refresh();
         }
         if(g.id.startsWith("tx")){
             auto *count=cells.value(g.id+"Count").choice;
@@ -855,6 +885,8 @@ public:
                 bool ok=false;double n=c.spec.unit=="ID" && str.startsWith("0x",Qt::CaseInsensitive)
                     ?str.toUInt(&ok,16):str.replace(',','.').toDouble(&ok);
                 if(!ok){error=invalid(it.key());return {};}
+                // Keep the draft format in milliseconds while displaying seconds.
+                if(it.key().startsWith("rx") && it.key().endsWith("Timeout"))n*=1000.;
                 value=n;
             }else{
                 if(!c.choice->currentIndex())continue;
@@ -879,7 +911,10 @@ public:
             if(!cells.contains(it.key())||!valid(cells.value(it.key()).spec,it.value())){error=invalid(it.key());return false;}
         for(auto it=cells.cbegin();it!=cells.cend();++it){
             auto &c=it.value();auto v=values.value(it.key());
-            if(c.number)c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble(),'f',c.spec.decimals));
+            if(c.number){
+                const bool seconds=it.key().startsWith("rx") && it.key().endsWith("Timeout");
+                c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble()/(seconds?1000.:1.),'f',seconds?3:c.spec.decimals));
+            }
             else c.choice->setCurrentIndex(v.isUndefined()?0:c.choice->findData(v.toString()));
         }
         dirty=false;state->clear();return true;
