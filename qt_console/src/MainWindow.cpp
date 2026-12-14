@@ -14,7 +14,7 @@
 #include "calibration/UaefiPinoutWidget.h"
 #include "ui/WriteButtonState.h"
 #include "MainWindow.h"
-#include "parameters/F4Draft.h"
+#include "parameters/TnDraft.h"
 #include "workspace/DesktopController.h"
 #include "ui/GeneralOptions.h"
 #include "calibration/SensitivityCurve.h"
@@ -3701,7 +3701,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const auto loadControls=[=](const QJsonObject &controls){
         *storedControls=controls;
         for(auto window:*drafts)if(window){
-            if(auto *editor=dynamic_cast<tunuino::F4Draft*>(window->widget()))editor->loadProject(controls);
+            if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->loadProject(controls);
         }
     };
     mapProject->capture=[=](QString &error){
@@ -3727,7 +3727,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         auto controls=*storedControls;
         for(auto it=drafts->cbegin();it!=drafts->cend();++it){
             if(!it.value())continue;
-            auto *editor=dynamic_cast<tunuino::F4Draft*>(it.value()->widget());
+            auto *editor=dynamic_cast<tunuino::TnDraft*>(it.value()->widget());
             if(!editor)continue;
             const auto part=editor->snapshot(error);
             if(part.isEmpty())return QJsonObject{};
@@ -3797,7 +3797,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         // All content is validated before changing any editor. File data never
         // replaces the trusted live ECU snapshot used by the write transaction.
         if(!proteusOutputs->valid(document.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
-        if(!tunuino::F4Draft::validProject(document.value("controls"),error))return false;
+        if(!tunuino::TnDraft::validProject(document.value("controls"),error))return false;
         if(!ecuSelection->select("Proteus",error))return false;
         loadControls(document.value("controls").toObject());
         proteusOil->restore(oil); proteusSwitches->restore(document["switchInputs"].toObject());
@@ -3831,7 +3831,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!ecuSelection->proteus()){error=tr("Select Proteus before editing its configuration.");return false;}
         if(!mapProject->canUse()){error=tr("Wait for the active ECU operation to finish.");return false;}
         const auto current=mapProject->capture(error);if(current.isEmpty())return false;
-        if(!tunuino::F4Draft::validProject(desired.value("controls"),error))return false;
+        if(!tunuino::TnDraft::validProject(desired.value("controls"),error))return false;
         auto newFields=desired.keys(), oldFields=current.keys();
         newFields.removeAll("controls");oldFields.removeAll("controls");
         newFields.removeAll("switchInputs");oldFields.removeAll("switchInputs");
@@ -5045,7 +5045,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!draftId.isEmpty()){
             auto &draft=(*drafts)[draftId];
             if(!draft){
-                auto *editor=new tunuino::F4Draft(draftId,consoleWords->code);
+                auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
                 editor->loadProject(*storedControls);
                 draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
             }

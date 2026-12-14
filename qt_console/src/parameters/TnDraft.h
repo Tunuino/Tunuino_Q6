@@ -21,8 +21,8 @@
 #include <cmath>
 
 namespace tunuino {
-// Native project controls. Legacy section files remain available for exchanging settings.
-class F4Draft final : public QWidget {
+// Native project controls. Section files exchange settings independently of the board.
+class TnDraft final : public QWidget {
     struct Field {
         QString key, label, unit;
         double low, high;
@@ -258,14 +258,14 @@ public:
     }
     void loadProject(const QJsonObject &controls){
         QString error;
-        restore({{"format","Tunuino.F4Draft.1"},{"section",section},{"values",controls.value(section).toObject()}},error);
+        restore({{"format","Tunuino.TnDraft.1"},{"section",section},{"values",controls.value(section).toObject()}},error);
     }
-    F4Draft(QString id,QString language):section(id),lang(language=="pt"?1:language=="de"?2:0){
-        setObjectName("f4Draft_"+id);
+    TnDraft(QString id,QString language):section(id),lang(language=="pt"?1:language=="de"?2:0){
+        setObjectName("tnDraft_"+id);
         auto *layout=new QVBoxLayout(this);
         auto *bar=new QHBoxLayout;
-        auto *open=new QPushButton(tr3("Import .f4draft|Importar .f4draft|.f4draft importieren"));
-        auto *save=new QPushButton(tr3("Export .f4draft|Exportar .f4draft|.f4draft exportieren"));
+        auto *open=new QPushButton(tr3("Import .tndraft|Importar .tndraft|.tndraft importieren"));
+        auto *save=new QPushButton(tr3("Export .tndraft|Exportar .tndraft|.tndraft exportieren"));
         state=new QLabel;
         bar->addWidget(open);bar->addWidget(save);bar->addWidget(state,1);
         auto *note=new QLabel(tr3("Proteus F4 • Saved with the project (.tnproj). No ECU writes.|Proteus F4 • Guardado no projeto (.tnproj). Sem escrita na ECU.|Proteus F4 • Im Projekt (.tnproj) gespeichert. Kein Schreiben auf die ECU."));
@@ -278,10 +278,10 @@ public:
         connect(save,&QPushButton::clicked,this,[this,save]{
             QString error;const auto doc=snapshot(error);
             if(!error.isEmpty()){state->setText(error);return;}
-            auto path=QFileDialog::getSaveFileName(this,tr3("Export .f4draft|Exportar .f4draft|.f4draft exportieren"),section+".f4draft","Tunuino (*.f4draft)");
+            auto path=QFileDialog::getSaveFileName(this,tr3("Export .tndraft|Exportar .tndraft|.tndraft exportieren"),section+".tndraft","Tunuino (*.tndraft)");
             if(path.isEmpty())return;
-            if(!path.endsWith(".f4draft",Qt::CaseInsensitive)){
-                path+=".f4draft";
+            if(!path.endsWith(".tndraft",Qt::CaseInsensitive)){
+                path+=".tndraft";
                 if(QFileInfo::exists(path) && QMessageBox::question(this,save->text(),path+"?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             }
             QSaveFile file(path);const auto bytes=QJsonDocument(doc).toJson();
@@ -289,7 +289,7 @@ public:
             dirty=false;state->setText(QFileInfo(path).fileName());
         });
         connect(open,&QPushButton::clicked,this,[this]{
-            auto path=QFileDialog::getOpenFileName(this,openTitle(),{},"Tunuino (*.f4draft)");
+            auto path=QFileDialog::getOpenFileName(this,openTitle(),{},"Tunuino (*.tndraft)");
             if(path.isEmpty())return;
             QFile file(path);
             if(!file.open(QIODevice::ReadOnly)||file.size()>262144){state->setText(invalid(section));return;}
@@ -299,7 +299,7 @@ public:
             state->setText(QFileInfo(path).fileName());
         });
     }
-    QString openTitle()const{return tr3("Import .f4draft|Importar .f4draft|.f4draft importieren");}
+    QString openTitle()const{return tr3("Import .tndraft|Importar .tndraft|.tndraft importieren");}
     QJsonObject snapshot(QString &error)const{
         error.clear();
         QJsonObject values;
@@ -319,11 +319,11 @@ public:
             if(!valid(c.spec,value)){error=invalid(it.key());return {};}
             values.insert(it.key(),value);
         }
-        return {{"format","Tunuino.F4Draft.1"},{"section",section},{"values",values}};
+        return {{"format","Tunuino.TnDraft.1"},{"section",section},{"values",values}};
     }
     bool restore(const QJsonObject &doc,QString &error){
         error.clear();
-        if(doc.size()!=3||doc["format"]!="Tunuino.F4Draft.1"||doc["section"]!=section||!doc["values"].isObject()){
+        if(doc.size()!=3||doc["format"]!="Tunuino.TnDraft.1"||doc["section"]!=section||!doc["values"].isObject()){
             error=invalid(section);return false;
         }
         const auto values=doc["values"].toObject();

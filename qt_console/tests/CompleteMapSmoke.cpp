@@ -31,7 +31,7 @@
 #include <QScrollBar>
 #include <QImage>
 #include <QLabel>
-#include "parameters/F4Draft.h"
+#include "parameters/TnDraft.h"
 #include <QPushButton>
 #include <QApplication>
 #include <QSplitter>
@@ -156,8 +156,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             indexTree->itemClicked(item,0);app.processEvents();
             auto *active=window.findChild<QMdiArea*>()->activeSubWindow();
             CHECK(active);
-            auto *draft=dynamic_cast<tunuino::F4Draft*>(active->widget());
-            CHECK(draft && draft->objectName()=="f4Draft_"+item->data(0,Qt::UserRole+9).toString());
+            auto *draft=dynamic_cast<tunuino::TnDraft*>(active->widget());
+            CHECK(draft && draft->objectName()=="tnDraft_"+item->data(0,Qt::UserRole+9).toString());
             CHECK(draft->snapshot(error)["values"].toObject().isEmpty());
             if(pair.first==6){
                 auto *grid=draft->findChild<QTableWidget*>("grid_boostTableOpenLoop");
@@ -165,10 +165,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 auto *field=draft->findChild<QLineEdit*>("f4_boostTableOpenLoop.0.0");
                 CHECK(field);
                 field->setText("10,5");auto doc=draft->snapshot(error);CHECK(error.isEmpty());
+                CHECK(doc["format"]=="Tunuino.TnDraft.1");
+                auto wrongFormat=doc;wrongFormat["format"]="unknown";CHECK(!draft->restore(wrongFormat,error));
                 field->setText("100.5");CHECK(draft->snapshot(error).isEmpty());
                 CHECK(draft->restore(doc,error) && field->text()=="10.5");
                 doc["section"]="idle";CHECK(!draft->restore(doc,error) && field->text()=="10.5");
-                CHECK(draft->restore({{"format","Tunuino.F4Draft.1"},{"section","boost"},{"values",QJsonObject{}}},error));
+                CHECK(draft->restore({{"format","Tunuino.TnDraft.1"},{"section","boost"},{"values",QJsonObject{}}},error));
             }
             active->hide();
         }
