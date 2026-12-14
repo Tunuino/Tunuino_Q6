@@ -441,6 +441,28 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *tree=window.findChild<QTreeWidget*>("MainNavigation");CHECK(tree);QTreeWidgetItemIterator it(tree);while(*it){if((*it)->data(0,Qt::UserRole+1).toString()=="ignition.firing"){tree->itemClicked(*it,0);break;}++it;}app.processEvents();CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Ignition - Firing order");
     auto data=project->capture(error);CHECK(!data.isEmpty());auto tables=data["tables"].toObject();for(const auto &name:{"fuel","ignition","afr"}){auto t=tables[name].toObject();auto rows=t["cells"].toArray(),row=rows[0].toArray();row[0]=QString(name)=="fuel"?123.45:QString(name)=="ignition"?-12.34:12.8;rows[0]=row;t["cells"]=rows;tables[name]=t;}data["tables"]=tables;
     auto parameters=data["parameters"].toObject();auto general=parameters["fuel.general"].toObject(),values=general["values"].toObject();values["requiredFuel"]=6.75;general["values"]=values;parameters["fuel.general"]=general;data["parameters"]=parameters;data["service"]=QJsonObject{{"comment","Full six-cylinder map"}};
+    {
+        CHECK(!data.contains("controls"));
+        auto *cell=window.findChild<QLineEdit*>("f4_boostTableOpenLoop.0.0");
+        auto *mode=window.findChild<QComboBox*>("f4_idleMode");
+        CHECK(mode && cell);
+        mode->setCurrentIndex(1);cell->setText("12,5");
+        const auto edited=project->capture(error);CHECK(edited.contains("controls"));
+        CHECK(edited["pages"]==data["pages"]);
+        auto controlPath=temp.filePath("native-controls.tnproj");
+        CHECK(project->save(controlPath,error));
+        CHECK(project->apply(data,error));
+        CHECK(cell->text().isEmpty() && mode->currentIndex()==0);
+        CHECK(project->open(controlPath,error));
+        CHECK(cell->text()=="12.5" && mode->currentIndex()==1);
+        CHECK(project->capture(error)==edited);
+        auto invalid=edited;
+        invalid["controls"]=QJsonObject{{"boost",QJsonObject{{"boostTableOpenLoop.0.0",101}}}};
+        CHECK(!project->apply(invalid,error));
+        CHECK(project->capture(error)==edited);
+        CHECK(project->apply(data,error));
+        CHECK(cell->text().isEmpty() && mode->currentIndex()==0);
+    }
     CHECK(project->apply(data,error));CHECK(project->capture(error)==data);const auto path=temp.path()+"/whole.tnproj";CHECK(project->save(path,error));QFile file(path);CHECK(file.open(QIODevice::ReadOnly));const auto saved=file.readAll();file.close();
     firing->findChild<QDoubleSpinBox*>("cylinders")->setValue(2);CHECK(project->capture(error)!=data);CHECK(project->open(path,error));CHECK(firing->findChild<QDoubleSpinBox*>("cylinders")->value()==6);CHECK(project->capture(error)==data);
     auto bad=data;auto sensors=bad["sensors"].toObject(),tps=sensors["TPS"].toObject();tps["input"]=99;sensors["TPS"]=tps;bad["sensors"]=sensors;const auto corrupt=temp.path()+"/invalid.tnproj";QFile invalid(corrupt);CHECK(invalid.open(QIODevice::WriteOnly));invalid.write(tunuino::MapProject::encode(bad,error));invalid.close();CHECK(!project->open(corrupt,error));CHECK(project->capture(error)==data);

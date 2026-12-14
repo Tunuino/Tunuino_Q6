@@ -3696,6 +3696,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     saveProject->setShortcut(QKeySequence::Save);
     openProject->setObjectName("fileOpenMap");saveProject->setObjectName("fileSaveMap");
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
+    const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
+    const auto storedControls=QSharedPointer<QJsonObject>::create();
+    const auto loadControls=[=](const QJsonObject &controls){
+        *storedControls=controls;
+        for(auto window:*drafts)if(window){
+            if(auto *editor=dynamic_cast<tunuino::F4Draft*>(window->widget()))editor->loadProject(controls);
+        }
+    };
     mapProject->capture=[=](QString &error){
         if(ecuSelection->selected().isEmpty()){error=tr("Select an ECU before saving or configuring a project.");return QJsonObject{};}
         if(ecuSelection->selected()=="UAefi") {
@@ -3716,6 +3724,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const auto curve=camSensitivity->state();if(!camSensitivity->restore(curve,false,error))return QJsonObject{};
         QJsonObject doc{{"ecuSelection","Proteus"},{"projectOutputs",proteusOutputs->state()},{"dbw",dbwSignals->state()},{"curves",QJsonObject{{"cam1Sensitivity",curve}}},{"target",QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}},{"pages",pages},{"tables",tables},{"parameters",parameters},{"sensors",sensors},{"trigger",triggerWizard->editorState()},{"service",QJsonObject{{"comment",serviceTool->projectComment()}}}};
         proteusOil->appendTo(doc); proteusSwitches->appendTo(doc);
+        auto controls=*storedControls;
+        for(auto it=drafts->cbegin();it!=drafts->cend();++it){
+            if(!it.value())continue;
+            auto *editor=dynamic_cast<tunuino::F4Draft*>(it.value()->widget());
+            if(!editor)continue;
+            const auto part=editor->snapshot(error);
+            if(part.isEmpty())return QJsonObject{};
+            const auto values=part["values"].toObject();
+            if(values.isEmpty())controls.remove(it.key());
+            else controls.insert(it.key(),values);
+        }
+        if(!controls.isEmpty())doc.insert("controls",controls);
         return doc;
     };
     mapProject->apply=[=](const QJsonObject &document,QString &error){
@@ -3728,6 +3748,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             auto reference=document;reference.remove("switchInputs");reference.remove("oilPressureProtection");reference.remove("projectOutputs");
             if(!uaefiOutputs->valid(document.value("projectOutputs")) || reference!=tunuino::MapProject::uaefiReference()){error=tr("Invalid UAefi reference project. No configuration was changed.");return false;}
             if(!ecuSelection->select("UAefi",error)) return false;
+            loadControls({});
             uaefiOil->restore(oil); uaefiSwitches->restore(document["switchInputs"].toObject());
             uaefiOutputs->restore(document["projectOutputs"].toObject());
             return true;
@@ -3776,7 +3797,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         // All content is validated before changing any editor. File data never
         // replaces the trusted live ECU snapshot used by the write transaction.
         if(!proteusOutputs->valid(document.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
+        if(!tunuino::F4Draft::validProject(document.value("controls"),error))return false;
         if(!ecuSelection->select("Proteus",error))return false;
+        loadControls(document.value("controls").toObject());
         proteusOil->restore(oil); proteusSwitches->restore(document["switchInputs"].toObject());
         proteusOutputs->restore(document["projectOutputs"].toObject());
         dbwSignals->restore(dbwState,true,error);dbwSetup->sync();dbwMonitor->sync();
@@ -3808,7 +3831,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!ecuSelection->proteus()){error=tr("Select Proteus before editing its configuration.");return false;}
         if(!mapProject->canUse()){error=tr("Wait for the active ECU operation to finish.");return false;}
         const auto current=mapProject->capture(error);if(current.isEmpty())return false;
+        if(!tunuino::F4Draft::validProject(desired.value("controls"),error))return false;
         auto newFields=desired.keys(), oldFields=current.keys();
+        newFields.removeAll("controls");oldFields.removeAll("controls");
         newFields.removeAll("switchInputs");oldFields.removeAll("switchInputs");
         if(!proteusSwitches->valid(desired.value("switchInputs"))){error=tr("Invalid switch input settings.");return false;}
         newFields.removeAll("oilPressureProtection");oldFields.removeAll("oilPressureProtection");
@@ -3826,6 +3851,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const auto curve=desired["curves"].toObject()["cam1Sensitivity"].toObject();if(!camSensitivity->restore(curve,false,error))return false;
         if(!desired["service"].toObject()["comment"].isString()||desired["service"].toObject()["comment"].toString().size()>128){error=tr("Invalid project comment.");return false;}
         // Validate the complete selection first; mutate only the changed editors.
+        if(desired.contains("controls") && desired.value("controls")!=current.value("controls"))
+            loadControls(desired.value("controls").toObject());
         proteusSwitches->restore(desired["switchInputs"].toObject());
         proteusOil->restore(desired.value("oilPressureProtection"));
         if(desired["projectOutputs"]!=current["projectOutputs"]) proteusOutputs->restore(desired["projectOutputs"].toObject());
@@ -4903,7 +4930,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             leaf->setDisabled(true);
         }
     };
-    const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
     const auto draftLink=[=](QTreeWidgetItem *root,QString title,QString id){
         auto *entry=new QTreeWidgetItem(root,QStringList{title});
         entry->setData(0,Qt::UserRole+9,id);
@@ -5018,7 +5044,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const auto draftId=entry->data(0,Qt::UserRole+9).toString();
         if(!draftId.isEmpty()){
             auto &draft=(*drafts)[draftId];
-            if(!draft)draft=toolWindow(new tunuino::F4Draft(draftId,consoleWords->code),uiText(entry->text(0))+" • Offline");
+            if(!draft){
+                auto *editor=new tunuino::F4Draft(draftId,consoleWords->code);
+                editor->loadProject(*storedControls);
+                draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
+            }
             showTool(draft.data());
             return;
         }

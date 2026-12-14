@@ -21,7 +21,7 @@
 #include <cmath>
 
 namespace tunuino {
-// Standalone drafts. No bus, firmware address, project write or actuation API.
+// Native project controls. Legacy section files remain available for exchanging settings.
 class F4Draft final : public QWidget {
     struct Field {
         QString key, label, unit;
@@ -162,7 +162,7 @@ class F4Draft final : public QWidget {
         if(s.contains("Closed Loop"))return tr3("Open + closed loop|Malha aberta e fechada|Steuerung und Regelung");
         return tr3(words.value(s,s));
     }
-    void edited(){dirty=true;state->setText(tr3("Unsaved draft|Rascunho por guardar|Ungespeicherter Entwurf"));}
+    void edited(){dirty=true;state->setText(tr3("Save project • Ctrl+S|Guardar projeto • Ctrl+S|Projekt speichern • Strg+S"));}
     QWidget *editor(const Field &f,const QString &key){
         Cell c{f,nullptr,nullptr};
         QWidget *widget;
@@ -216,15 +216,15 @@ class F4Draft final : public QWidget {
         scroll->setWidget(body);
         tabs->addTab(scroll,tr3(g.title));
     }
-    bool valid(const Cell &c,const QJsonValue &v)const{
-        if(c.choice)return v.isString() && c.spec.options.contains(v.toString());
+    static bool valid(const Field &spec,const QJsonValue &v){
+        if(!spec.options.isEmpty())return v.isString() && spec.options.contains(v.toString());
         if(!v.isDouble())return false;
         const double n=v.toDouble();
-        if(!std::isfinite(n)||n<c.spec.low||n>c.spec.high)return false;
-        double scaled=n*std::pow(10.,c.spec.decimals);
+        if(!std::isfinite(n)||n<spec.low||n>spec.high)return false;
+        double scaled=n*std::pow(10.,spec.decimals);
         if(std::abs(scaled-std::round(scaled))>1e-6)return false;
-        if(c.spec.step>0){
-            const double steps=n/c.spec.step;
+        if(spec.step>0){
+            const double steps=n/spec.step;
             if(std::abs(steps-std::round(steps))>1e-6)return false;
         }
         return true;
@@ -233,15 +233,42 @@ class F4Draft final : public QWidget {
         return tr3("Invalid value|Valor inválido|Ungültiger Wert")+" — "+key;
     }
 public:
+    static bool validProject(const QJsonValue &controls,QString &error){
+        if(controls.isUndefined())return true; // Older projects predate these editors.
+        const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
+        if(!controls.isObject())return reject("controls");
+        const auto data=controls.toObject();
+        static const QStringList sections{"idle","boost","launch","als","shift","can"};
+        for(auto part=data.begin();part!=data.end();++part){
+            if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
+            const auto values=part.value().toObject();
+            QMap<QString,Field> schema;
+            for(const auto &g:catalog())if(g.id.startsWith(part.key())){
+                for(const auto &f:g.fields){
+                    if(f.cols==1)schema.insert(f.key,f);
+                    else for(int r=0;r<f.rows;r++)for(int col=0;col<f.cols;col++)
+                        schema.insert(QString("%1.%2.%3").arg(f.key).arg(r).arg(col),f);
+                }
+            }
+            for(auto it=values.begin();it!=values.end();++it){
+                if(!schema.contains(it.key())||!valid(schema.value(it.key()),it.value()))return reject(part.key()+" / "+it.key());
+            }
+        }
+        return true;
+    }
+    void loadProject(const QJsonObject &controls){
+        QString error;
+        restore({{"format","Tunuino.F4Draft.1"},{"section",section},{"values",controls.value(section).toObject()}},error);
+    }
     F4Draft(QString id,QString language):section(id),lang(language=="pt"?1:language=="de"?2:0){
         setObjectName("f4Draft_"+id);
         auto *layout=new QVBoxLayout(this);
         auto *bar=new QHBoxLayout;
-        auto *open=new QPushButton(tr3("Open draft|Abrir rascunho|Entwurf öffnen"));
-        auto *save=new QPushButton(tr3("Save draft|Guardar rascunho|Entwurf speichern"));
+        auto *open=new QPushButton(tr3("Import .f4draft|Importar .f4draft|.f4draft importieren"));
+        auto *save=new QPushButton(tr3("Export .f4draft|Exportar .f4draft|.f4draft exportieren"));
         state=new QLabel;
         bar->addWidget(open);bar->addWidget(save);bar->addWidget(state,1);
-        auto *note=new QLabel(tr3("Proteus F4 • Offline draft only. Separate from project and ECU.|Proteus F4 • Rascunho offline. Separado do projeto e da ECU.|Proteus F4 • Offline-Entwurf. Getrennt von Projekt und ECU."));
+        auto *note=new QLabel(tr3("Proteus F4 • Saved with the project (.tnproj). No ECU writes.|Proteus F4 • Guardado no projeto (.tnproj). Sem escrita na ECU.|Proteus F4 • Im Projekt (.tnproj) gespeichert. Kein Schreiben auf die ECU."));
         note->setStyleSheet("color:#ffc45b;padding:3px;");
         note->setWordWrap(true);
         layout->addWidget(note);
@@ -251,7 +278,7 @@ public:
         connect(save,&QPushButton::clicked,this,[this,save]{
             QString error;const auto doc=snapshot(error);
             if(!error.isEmpty()){state->setText(error);return;}
-            auto path=QFileDialog::getSaveFileName(this,tr3("Save draft|Guardar rascunho|Entwurf speichern"),section+".f4draft","Tunuino (*.f4draft)");
+            auto path=QFileDialog::getSaveFileName(this,tr3("Export .f4draft|Exportar .f4draft|.f4draft exportieren"),section+".f4draft","Tunuino (*.f4draft)");
             if(path.isEmpty())return;
             if(!path.endsWith(".f4draft",Qt::CaseInsensitive)){
                 path+=".f4draft";
@@ -272,7 +299,7 @@ public:
             state->setText(QFileInfo(path).fileName());
         });
     }
-    QString openTitle()const{return tr3("Open draft|Abrir rascunho|Entwurf öffnen");}
+    QString openTitle()const{return tr3("Import .f4draft|Importar .f4draft|.f4draft importieren");}
     QJsonObject snapshot(QString &error)const{
         error.clear();
         QJsonObject values;
@@ -289,7 +316,7 @@ public:
                 if(!c.choice->currentIndex())continue;
                 value=c.choice->currentData().toString();
             }
-            if(!valid(c,value)){error=invalid(it.key());return {};}
+            if(!valid(c.spec,value)){error=invalid(it.key());return {};}
             values.insert(it.key(),value);
         }
         return {{"format","Tunuino.F4Draft.1"},{"section",section},{"values",values}};
@@ -301,7 +328,7 @@ public:
         }
         const auto values=doc["values"].toObject();
         for(auto it=values.begin();it!=values.end();++it)
-            if(!cells.contains(it.key())||!valid(cells.value(it.key()),it.value())){error=invalid(it.key());return false;}
+            if(!cells.contains(it.key())||!valid(cells.value(it.key()).spec,it.value())){error=invalid(it.key());return false;}
         for(auto it=cells.cbegin();it!=cells.cend();++it){
             auto &c=it.value();auto v=values.value(it.key());
             if(c.number)c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble(),'f',c.spec.decimals));
