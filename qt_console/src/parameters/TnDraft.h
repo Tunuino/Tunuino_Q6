@@ -169,6 +169,69 @@ class TnDraft final : public QWidget {
             {"canVssNbcType","Vehicle protocol|Protocolo do veículo|Fahrzeugprotokoll","",0,0,0,0,1,1,{"BMW_e46","W202","BMW E8x/E9x MK60e5","Nissan 350","Hyundai PB","Honda Civic9"}},
             {"canVssScaling","Scale factor|Fator de escala|Skalierung","",0.5,1.5,4,0.0001,1,1,{}},
         }},
+        {"limiter","Speed limiter|Limitador de velocidade|Geschwindigkeitsbegrenzer",{
+            {"speedLimitEnabled","Enable|Ativar|Aktivieren","",0,1000000,2,0,1,1,{"false","true"}},
+            {"limitSource","Speed source|Origem da velocidade|Geschwindigkeitsquelle","",0,1000000,2,0,1,1,{"Driven","Undriven","VSS"}},
+            {"limitMethod","Power reduction|Redução de potência|Leistungsreduzierung","",0,1000000,2,0,1,1,{"Fuel","Spark"}},
+            {"limitP","P","",0,10000,4,0,1,1,{}},
+            {"limitI","I","",0,10000,4,0,1,1,{}},
+            {"limitMinRpm","Minimum engine speed|Rotação mínima|Mindestdrehzahl","RPM",0,100000,0,0,1,1,{}},
+            {"topMode","Top speed limit|Velocidade máxima|Höchstgeschwindigkeit","",0,1000000,2,0,1,1,{"Fixed","Table"}},
+            {"topSpeed","Fixed limit|Limite fixo|Festwert","km/h",0,3000,2,0,1,1,{}},
+        }},
+        {"limiterMap","Speed limit table|Tabela de limites|Grenzwerttabelle",{
+            {"limitAxis","Source|Origem|Quelle","",0,1000000,2,0,1,1,{"Speed","RPM","Gear","Pedal","TPS (%)"}},
+            {"limitBins","Axis|Eixo|Achse","",0,100000,2,0,1,8,{}},
+            {"limitTable","Speed limit|Limite de velocidade|Tempolimit","km/h",0,3000,2,0,1,8,{}},
+        }},
+        {"limiterSwitch","Switched limits|Limites comutados|Schaltbare Grenzen",{
+            {"switchMode","Activation|Ativação|Aktivierung","",0,1000000,2,0,1,1,{"Held","Latched"}},
+            {"switchedLimit1","Speed limit 1|Limite 1|Tempolimit 1","km/h",0,3000,2,0,1,1,{}},
+            {"switchedLimit2","Speed limit 2|Limite 2|Tempolimit 2","km/h",0,3000,2,0,1,1,{}},
+            {"switchedLimit3","Speed limit 3|Limite 3|Tempolimit 3","km/h",0,3000,2,0,1,1,{}},
+            {"switchedLimit4","Speed limit 4|Limite 4|Tempolimit 4","km/h",0,3000,2,0,1,1,{}},
+        }},
+        {"limiterThrottle","Throttle control|Borboleta|Drosselklappe",{
+            {"throttleLimitEnabled","Open loop|Malha aberta|Steuerung","",0,1000000,2,0,1,1,{"false","true"}},
+            {"throttleLimitBins","Speed|Velocidade|Geschwindigkeit","km/h",0,3000,2,0,1,8,{}},
+            {"throttleLimit","Throttle limit|Limite de abertura|Öffnungsgrenze","%",0,100,2,0,1,8,{}},
+        }},
+        {"distance","Distance counters|Contadores de distância|Streckenzähler",{
+            {"distanceSource","Speed source|Origem da velocidade|Geschwindigkeitsquelle","",0,1000000,2,0,1,1,{"Driven","Undriven","VSS"}},
+            {"distanceReset","Reset condition|Condição de reposição|Rücksetzbedingung","",0,1000000,2,0,1,1,{"Never","Stopped","Launch","Clutch"}},
+            {"tripReset","Trip reset input|Reposição de percurso|Tageskilometer zurücksetzen","",0,1000000,2,0,1,1,{"Current","Both"}},
+            {"odometerOffset","Odometer offset|Correção do conta-quilómetros|Kilometerstand-Offset","km",0,300000,3,0,1,1,{}},
+        }},
+        {"slip","Target slip|Deslizamento alvo|Sollschlupf",{
+            {"slipX","Columns|Colunas|Spalten","",0,1000000,2,0,1,1,{"Speed","RPM","Gear","Pedal","TPS (%)"}},
+            {"slipY","Rows|Linhas|Zeilen","",0,1000000,2,0,1,1,{"Speed","RPM","Gear","Pedal","TPS (%)"}},
+            {"slipXBins","X","",0,100000,2,0,1,8,{}},
+            {"slipYBins","Y","",0,100000,2,0,1,8,{}},
+            {"targetSlip","Target slip|Deslizamento alvo|Sollschlupf","%",0,1000,2,0,8,8,{}},
+        }},
+        {"tractionSetup","Control|Controlo|Regelung",{
+            {"tractionEnabled","Enable|Ativar|Aktivieren","",0,1000000,2,0,1,1,{"false","true"}},
+            {"tractionMinSpeed","Minimum speed|Velocidade mínima|Mindestgeschwindigkeit","km/h",0,3000,2,0,1,1,{}},
+            {"tractionPower","Power reduction|Redução de potência|Leistungsreduzierung","",0,1000000,2,0,1,1,{"Spark","Fuel","RetardSpark","RetardFuel"}},
+            {"maxRetard","Maximum retard|Atraso máximo|Maximale Spätverstellung","°",0,180,2,0,1,1,{}},
+            {"retardRange","Retard range|Intervalo de atraso|Verstellbereich","%",0,100,2,0,1,1,{}},
+            {"cutLimit","Limit cut|Limitar corte|Begrenzung","",0,1000000,2,0,1,1,{"false","true"}},
+            {"cutBins","Undriven wheel speed|Velocidade das rodas não motrizes|Geschwindigkeit der freien Räder","km/h",0,3000,2,0,1,8,{}},
+            {"cutMax","Maximum cut|Corte máximo|Maximale Unterbrechung","%",0,100,2,0,1,8,{}},
+        }},
+        {"tractionPid","PID|PID|PID",{
+            {"tcHz","Frequency|Frequência|Frequenz","Hz",50,1000,0,0,1,1,{}},
+            {"tcP","P","",0,10000,4,0,1,1,{}},
+            {"tcI","I","",0,10000,4,0,1,1,{}},
+            {"tcD","D","",0,10000,4,0,1,1,{}},
+            {"tcDecay","Limiter decay|Redução do corte|Abklingrate","",0,10000,4,0,1,1,{}},
+            {"dualPid","Dual PID|PID duplo|Dual-PID","",0,1000000,2,0,1,1,{"false","true"}},
+            {"tcHighP","P • High speed|P • Alta velocidade|P • Hohe Geschwindigkeit","",0,10000,4,0,1,1,{}},
+            {"tcHighI","I • High speed|I • Alta velocidade|I • Hohe Geschwindigkeit","",0,10000,4,0,1,1,{}},
+            {"tcHighD","D • High speed|D • Alta velocidade|D • Hohe Geschwindigkeit","",0,10000,4,0,1,1,{}},
+            {"pidLow","Low speed|Velocidade inferior|Untere Geschwindigkeit","km/h",0,3000,2,0,1,1,{}},
+            {"pidHigh","High speed|Velocidade superior|Obere Geschwindigkeit","km/h",0,3000,2,0,1,1,{}},
+        }},
         {"traction","Traction control|Controlo de tração|Traktionskontrolle",{
             {"useHardSkipInTraction","Hard ignition cut|Corte de ignição direto|Harte Zündunterbrechung","",0,0,0,0,1,1,{"false","true"}},
             {"tractionControlSlipBins","Slip axis|Eixo de deslizamento|Schlupfachse","ratio",0,999,2,0.01,1,6,{}},
@@ -196,6 +259,25 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"Driven","Driven wheels|Rodas motrizes|Antriebsräder"},
+            {"Undriven","Undriven wheels|Rodas não motrizes|Nicht angetriebene Räder"},
+            {"Fuel","Fuel cut|Corte de combustível|Kraftstoffabschaltung"},
+            {"Spark","Ignition cut|Corte de ignição|Zündunterbrechung"},
+            {"Fixed","Fixed value|Valor fixo|Festwert"},
+            {"Table","Table|Tabela|Tabelle"},
+            {"Held","While input is active|Enquanto a entrada estiver ativa|Solange Eingang aktiv"},
+            {"Latched","Latched until reset|Memorizado até repor|Bis zum Zurücksetzen"},
+            {"Never","Never (50 km rollover)|Nunca (reinicia aos 50 km)|Nie (Umlauf bei 50 km)"},
+            {"Stopped","Stationary > 2 s|Parado > 2 s|Stillstand > 2 s"},
+            {"Launch","Launch control input|Entrada de arranque|Launch-Control-Eingang"},
+            {"Clutch","Clutch input|Entrada da embraiagem|Kupplungseingang"},
+            {"Current","Current trip|Percurso ativo|Aktuelle Strecke"},
+            {"Both","Both trips|Ambos os percursos|Beide Strecken"},
+            {"Speed","Vehicle speed (km/h)|Velocidade (km/h)|Geschwindigkeit (km/h)"},
+            {"Pedal","Pedal (%)|Pedal (%)|Pedal (%)"},
+            {"Gear","Gear|Mudança|Gang"},
+            {"RetardFuel","Retard + fuel cut|Atraso + corte de combustível|Spätverstellung + Kraftstoffabschaltung"},
+            {"RetardSpark","Retard + ignition cut|Atraso + corte de ignição|Spätverstellung + Zündunterbrechung"},
             {"Front","Front|Dianteiras|Vorne"},{"Rear","Rear|Traseiras|Hinten"},
             {"false","Disabled|Desativado|Deaktiviert"},{"true","Enabled|Ativado|Aktiviert"},
             {"Open Loop","Open loop|Malha aberta|Steuerung"},
@@ -294,6 +376,16 @@ class TnDraft final : public QWidget {
                 table->setFixedHeight(60+30*f.rows);
                 for(int r=0;r<f.rows;r++)for(int col=0;col<f.cols;col++)
                     table->setCellWidget(r,col,editor(f,QString("%1.%2.%3").arg(f.key).arg(r).arg(col)));
+                if(f.key=="targetSlip"){
+                    for(int i=0;i<8;i++)for(bool x:{true,false}){
+                        auto *axis=cells.value(QString(x?"slipXBins.0.%1":"slipYBins.0.%1").arg(i)).number;
+                        auto *item=new QTableWidgetItem("—");
+                        if(x)table->setHorizontalHeaderItem(i,item);
+                        else table->setVerticalHeaderItem(i,item);
+                        connect(axis,&QLineEdit::textChanged,table,[item](QString text){item->setText(text.isEmpty()?"—":text);});
+                    }
+                    table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+                }
                 if(section=="traction" && f.rows==6){
                     for(int i=0;i<6;++i)for(bool horizontal:{true,false}){
                         const auto axis=horizontal?"tractionControlSpeedBins":"tractionControlSlipBins";
@@ -335,15 +427,32 @@ public:
         if(width<=0 || profile<=0 || rim<=0)return 0;
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
     }
+    static QString inconsistent(const QJsonObject &values){
+        if(values.contains("slipX") && values["slipX"]==values["slipY"])return "X / Y";
+        if(values["dualPid"]=="true" && values.contains("pidLow") && values.contains("pidHigh")
+           && values["pidLow"].toDouble()>=values["pidHigh"].toDouble())return "pidLow / pidHigh";
+        for(const auto &key:QStringList{"slipXBins","slipYBins","limitBins","throttleLimitBins","cutBins"}){
+            double previous=-1;
+            for(int i=0;i<8;++i){
+                auto v=values.value(key+".0."+QString::number(i));
+                if(v.isUndefined())continue;
+                if(v.toDouble()<=previous)return key;
+                previous=v.toDouble();
+            }
+        }
+        return {};
+    }
     static bool validProject(const QJsonValue &controls,QString &error){
         if(controls.isUndefined())return true; // Older projects predate these editors.
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance"};
         for(auto part=data.begin();part!=data.end();++part){
             if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
             const auto values=part.value().toObject();
+            const auto issue=inconsistent(values);
+            if(!issue.isEmpty())return reject(issue);
             QMap<QString,Field> schema;
             for(const auto &g:catalog())if(g.id.startsWith(part.key())){
                 for(const auto &f:g.fields){
@@ -371,12 +480,34 @@ public:
         state=new QLabel;
         bar->addWidget(open);bar->addWidget(save);bar->addWidget(state,1);
         auto *note=new QLabel(tr3("Proteus F4 • Saved with the project (.tnproj). No ECU writes.|Proteus F4 • Guardado no projeto (.tnproj). Sem escrita na ECU.|Proteus F4 • Im Projekt (.tnproj) gespeichert. Kein Schreiben auf die ECU."));
+        if(id=="traction" || id=="slip")note->setText(note->text()+"  "+tr3("Requires two wheel speeds.|Requer duas velocidades de roda.|Zwei Raddrehzahlen erforderlich."));
         note->setStyleSheet("color:#ffc45b;padding:3px;");
         note->setWordWrap(true);
         layout->addWidget(note);
         tabs=new QTabWidget;
         layout->addWidget(tabs,1);layout->addLayout(bar);
         for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
+        const auto depends=[this](QString key,QString value,QStringList fields){
+            auto *source=cells.value(key).choice;
+            auto refresh=[=]{
+                const bool on=source->currentData().toString()==value;
+                for(const auto &field:fields){
+                    if(auto *grid=findChild<QTableWidget*>("grid_"+field))grid->setEnabled(on);
+                    else if(auto *input=cells.value(field).number)input->setEnabled(on);
+                }
+            };
+            connect(source,&QComboBox::currentIndexChanged,this,refresh);
+            refresh();
+        };
+        if(id=="limiter"){
+            depends("topMode","Fixed",{"topSpeed"});
+            depends("topMode","Table",{"limitBins","limitTable"});
+            depends("throttleLimitEnabled","true",{"throttleLimitBins","throttleLimit"});
+        }
+        if(id=="traction"){
+            depends("dualPid","true",{"pidLow","pidHigh","tcHighP","tcHighI","tcHighD"});
+            depends("cutLimit","true",{"cutBins","cutMax"});
+        }
         connect(save,&QPushButton::clicked,this,[this,save]{
             QString error;const auto doc=snapshot(error);
             if(!error.isEmpty()){state->setText(error);return;}
@@ -421,6 +552,8 @@ public:
             if(!valid(c.spec,value)){error=invalid(it.key());return {};}
             values.insert(it.key(),value);
         }
+        const auto issue=inconsistent(values);
+        if(!issue.isEmpty()){error=invalid(issue);return {};}
         return {{"format","Tunuino.TnDraft.1"},{"section",section},{"values",values}};
     }
     bool restore(const QJsonObject &doc,QString &error){
@@ -429,6 +562,8 @@ public:
             error=invalid(section);return false;
         }
         const auto values=doc["values"].toObject();
+        const auto issue=inconsistent(values);
+        if(!issue.isEmpty()){error=invalid(issue);return false;}
         for(auto it=values.begin();it!=values.end();++it)
             if(!cells.contains(it.key())||!valid(cells.value(it.key()).spec,it.value())){error=invalid(it.key());return false;}
         for(auto it=cells.cbegin();it!=cells.cend();++it){

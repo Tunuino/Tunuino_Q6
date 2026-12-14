@@ -149,7 +149,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
         const auto previous=project->capture(error);
-        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{8,3},{8,4},{8,7},{9,0}};
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,3},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
             CHECK(item && !item->isDisabled());
@@ -164,6 +164,29 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 CHECK(qRound(tunuino::TnDraft::nominalMm(205,55,16))==1985);
                 CHECK(tunuino::TnDraft::nominalMm(0,55,16)==0);
                 CHECK(draft->findChild<QLineEdit*>("f4_rear2"));
+            }
+            if(pair.first==8 && pair.second==5){
+                auto *mode=draft->findChild<QComboBox*>("f4_topMode");
+                auto *limit=draft->findChild<QLineEdit*>("f4_topSpeed");
+                auto *table=draft->findChild<QTableWidget*>("grid_limitTable");
+                CHECK(mode && limit && table);
+                mode->setCurrentIndex(1);CHECK(limit->isEnabled() && !table->isEnabled());
+                mode->setCurrentIndex(2);CHECK(!limit->isEnabled() && table->isEnabled());
+                mode->setCurrentIndex(0);
+            }
+            if(pair.first==8 && pair.second==6){
+                auto *offset=draft->findChild<QLineEdit*>("f4_odometerOffset");
+                CHECK(offset);
+                offset->setText("300001");CHECK(draft->snapshot(error).isEmpty());offset->clear();
+            }
+            if(pair.first==8 && pair.second==8){
+                auto *x=draft->findChild<QLineEdit*>("f4_slipXBins.0.0");
+                auto *next=draft->findChild<QLineEdit*>("f4_slipXBins.0.1");
+                auto *table=draft->findChild<QTableWidget*>("grid_targetSlip");
+                CHECK(x && next && table && table->rowCount()==8);
+                x->setText("50");next->setText("20");
+                CHECK(table->horizontalHeaderItem(0)->text()=="50" && draft->snapshot(error).isEmpty());
+                x->clear();next->clear();
             }
             if(pair.first==8 && pair.second==7){
                 auto *axis=draft->findChild<QLineEdit*>("f4_tractionControlSpeedBins.0.0");
@@ -466,7 +489,11 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         auto *gear=window.findChild<QLineEdit*>("f4_gearRatio10");
         auto *wheel=window.findChild<QLineEdit*>("f4_front2");
         auto *slip=window.findChild<QLineEdit*>("f4_tractionControlEtbDrop.5.5");
-        CHECK(gear && wheel && slip);
+        auto *target=window.findChild<QLineEdit*>("f4_targetSlip.7.7");
+        auto *distance=window.findChild<QComboBox*>("f4_distanceReset");
+        auto *limit=window.findChild<QLineEdit*>("f4_switchedLimit1");
+        CHECK(gear && wheel && slip && target && distance && limit);
+        target->setText("7.5");distance->setCurrentIndex(2);limit->setText("85");
         gear->setText("0.85");wheel->setText("1985.2");slip->setText("-5");
         mode->setCurrentIndex(1);cell->setText("12,5");
         const auto edited=project->capture(error);CHECK(edited.contains("controls"));
@@ -477,6 +504,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         CHECK(cell->text().isEmpty() && mode->currentIndex()==0);
         CHECK(project->open(controlPath,error));
         CHECK(cell->text()=="12.5" && mode->currentIndex()==1);
+        CHECK(target->text()=="7.50" && distance->currentIndex()==2 && limit->text()=="85.00");
         CHECK(gear->text()=="0.85" && wheel->text()=="1985.2" && slip->text()=="-5");
         CHECK(project->capture(error)==edited);
         auto invalid=edited;
