@@ -252,6 +252,21 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 id->setText("0x7FF");CHECK(draft->snapshot(error)["values"].toObject()[prefix+"Id"].toInt()==2047);
                 id->clear();format->setCurrentIndex(0);
                 if(pair.second==6){
+                    auto *count=draft->findChild<QComboBox*>("f4_tx1Count");
+                    auto *second=draft->findChild<QLineEdit*>("f4_tx1V2Byte");
+                    CHECK(count && second && count->count()==9);
+                    const auto emptyTx=draft->snapshot(error);
+                    second->setText("3");
+                    count->setCurrentIndex(1);
+                    CHECK(second->isHidden());
+                    const auto one=draft->snapshot(error);
+                    CHECK(error.isEmpty() && one["values"].toObject()["tx1Count"].toString()=="1");
+                    CHECK(draft->restore(emptyTx,error) && !second->isHidden());
+                    CHECK(draft->restore(one,error) && second->isHidden());
+                    count->setCurrentIndex(2);
+                    CHECK(!second->isHidden() && second->text()=="3");
+                    CHECK(draft->restore(emptyTx,error));
+                    CHECK(tunuino::TnDraft::inconsistent({{"tx1Count","1"},{"tx1V1Byte",0},{"tx1V1Type","U16"},{"tx1V2Byte",1},{"tx1V2Type","S8"}}).isEmpty());
                     CHECK(!tunuino::TnDraft::inconsistent({{"tx1V1Byte",7},{"tx1V1Type","U16"}}).isEmpty());
                     CHECK(!tunuino::TnDraft::inconsistent({{"tx1V1Byte",0},{"tx1V1Type","U16"},{"tx1V2Byte",1},{"tx1V2Type","S8"}}).isEmpty());
                 }

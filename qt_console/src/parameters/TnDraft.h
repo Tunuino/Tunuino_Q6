@@ -327,6 +327,7 @@ class TnDraft final : public QWidget {
                               <<number(p+"Mask","Mask|Máscara|Maske",255,"ID")
                               <<number(p+"Match","Match value|Valor de comparação|Vergleichswert",255,"ID");
                     }else fields<<choice(p+"Rate","Send rate|Frequência de envio|Senderate",{"1 Hz","5 Hz","10 Hz","20 Hz","50 Hz","100 Hz","200 Hz","onChange"});
+                    if(kind=="tx")fields<<choice(p+"Count","Values per message|Valores por mensagem|Werte pro Nachricht",{"1","2","3","4","5","6","7","8"});
                     for(int j=1;j<=(kind=="rx"?1:8);++j){
                         const QString k=p+"V"+QString::number(j);
                         const QString prefix=kind=="rx"?"":QString::number(j)+" · ";
@@ -511,6 +512,24 @@ class TnDraft final : public QWidget {
                 form->addRow(table);
             }
         }
+        if(g.id.startsWith("tx")){
+            auto *count=cells.value(g.id+"Count").choice;
+            auto refresh=[this,count,form,id=g.id]{
+                // Unset keeps every slot accessible in projects saved before the count selector.
+                const int active=count->currentData().toString().toInt();
+                for(int slot=1;slot<=8;++slot){
+                    const QString prefix=id+"V"+QString::number(slot);
+                    for(auto it=cells.cbegin();it!=cells.cend();++it){
+                        if(!it.key().startsWith(prefix))continue;
+                        const Cell &cell=it.value();
+                        QWidget *field=cell.number?static_cast<QWidget*>(cell.number):cell.choice;
+                        form->setRowVisible(field,!active || slot<=active);
+                    }
+                }
+            };
+            connect(count,&QComboBox::currentIndexChanged,panel,refresh);
+            refresh();
+        }
         if(g.id=="powerTarget"){
             auto *create=new QPushButton(tr3("Create base curve|Criar curva base|Basiskurve erstellen"));
             create->setObjectName("createPowerCurve");
@@ -679,7 +698,9 @@ public:
                    (values[p+"Id"].toDouble()>2047 || values[p+"Response"].toDouble()>2047))return p+" ID";
                 if(values[p+"Mode"].toString()=="OBD2 01" && values[p+"Pid"].toDouble()>255)return p+" PID";
                 unsigned used=0;
+                const int count=values[p+"Count"].toString().toInt();
                 for(int j=1;j<=(kind=="tx"?8:1);++j){
+                    if(kind=="tx" && count && j>count)continue;
                     const QString k=p+"V"+QString::number(j);
                     if(values[k+"Div"].toDouble(1)==0)return k+"Div";
                     const int start=values[k+"Byte"].toInt(-1);
