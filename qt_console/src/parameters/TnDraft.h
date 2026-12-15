@@ -303,6 +303,40 @@ class TnDraft final : public QWidget {
         auto number=[](QString key,QString label,double high,QString unit="",double low=0,int decimals=0){
             return Field{key,label,unit,low,high,decimals,0,1,1,{}};
         };
+        result.append(Group{"pdmModules","CAN Modules|Módulos CAN|CAN-Module",{
+            choice("pdmBus","Module CAN bus|Barramento dos módulos|Modulbus",{"CAN 1","CAN 2"}),
+            choice("pdmInstalled","External PDM|PDM externo|Externes PDM",{"false","true"})
+        }});
+        result.append(Group{"pdmSettings","PDM settings|Definições do PDM|PDM-Einstellungen",{
+            choice("pdmRate","PDM CAN bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
+            choice("pdmSupply","5 V output|Saída de 5 V|5-V-Ausgang",{"alwaysOnPdm","ecuOnPdm"}),
+            choice("pdmReset","Reset faults at ECU startup|Limpar falhas ao ligar a ECU|Fehler bei ECU-Start löschen",{"false","true"})
+        }});
+        result.append(Group{"pdmKeys","Keypad settings|Definições do teclado|Tastenfeld-Einstellungen",{
+            choice("pdmKeypad","PDM keypad|Teclado do PDM|PDM-Tastenfeld",{"false","Grayhill 15 • CANopen"}),
+            choice("pdmLight","Backlight|Retroiluminação|Beleuchtung",{"alwaysOnPdm","ignPdm","ign60","ign300"}),
+            number("pdmDark","Lights off|Luzes apagadas|Licht aus",63),
+            number("pdmLit","Lights on|Luzes acesas|Licht an",63)
+        }});
+        Group buttons{"pdmButtons","Button settings|Definições das teclas|Tasteneinstellungen",{}};
+        for(int i=1;i<=15;++i){
+            const auto key="pdmButton"+QString::number(i);
+            const auto label=[i](QString s){return s.replace("%1",QString::number(i));};
+            buttons.fields<<choice(key+"Mode",label("Button %1 • Steps|Tecla %1 • Posições|Taste %1 • Stufen"),
+                {"false","momentaryPdm","2","3","4","5","6"})
+                <<choice(key+"Keep",label("%1 • Keep state|%1 • Manter estado|%1 • Zustand speichern"),{"false","true"})
+                <<choice(key+"Led",label("%1 • LED"),{"false","greenPdm","orangePdm","redPdm"});
+        }
+        result.append(buttons);
+        Group routes{"pdmRoutes","Internal outputs|Saídas internas|Interne Ausgänge",{}};
+        QStringList sources{"false"};
+        for(int i=1;i<=15;++i)sources<<"PDM Button "+QString::number(i)+" State";
+        for(int i=1;i<=15;++i){
+            const auto key="pdmRoute"+QString::number(i);
+            routes.fields<<choice(key+"Source",QString("Internal output %1|Saída interna %1|Interner Ausgang %1").arg(i),sources)
+                <<number(key+"State",QString("%1 • State|%1 • Estado|%1 • Zustand").arg(i),5);
+        }
+        result.append(routes);
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             const int count=kind=="obd"?1:kind=="rx"?8:4;
             for(int i=1;i<=count;++i){
@@ -362,6 +396,13 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"alwaysOnPdm","Always on|Sempre ligado|Immer an"},
+            {"ecuOnPdm","With ECU|Com a ECU|Mit ECU"},
+            {"ignPdm","Ignition|Ignição|Zündung"},
+            {"ign60","Ignition + 1 min|Ignição + 1 min|Zündung + 1 min"},
+            {"ign300","Ignition + 5 min|Ignição + 5 min|Zündung + 5 min"},
+            {"momentaryPdm","Momentary|Momentâneo|Taster"},
+            {"greenPdm","Green|Verde|Grün"},{"orangePdm","Orange|Laranja|Orange"},{"redPdm","Red|Vermelho|Rot"},
             {"byteOffset","Bytes|Bytes|Bytes"},
             {"bitOffset","Bits|Bits|Bits"},
             {"equal","Must match|Tem de coincidir|Muss übereinstimmen"},
@@ -793,7 +834,20 @@ public:
         if(width<=0 || profile<=0 || rim<=0)return 0;
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
     }
+    void selectPage(int page){tabs->setCurrentIndex(page);}
     static QString inconsistent(const QJsonObject &values){
+        if(values.value("pdmKeypad").toString()=="Grayhill 15 • CANopen"){
+            if(values["pdmInstalled"].toString()=="false")return "Grayhill 15 / PDM";
+            if(values["pdmRate"].toString()=="500kbps")return "Grayhill 15 / CAN 1 Mbit/s";
+        }
+        for(int i=1;i<=15;++i){
+            const auto route="pdmRoute"+QString::number(i);
+            const auto source=values[route+"Source"].toString();
+            if(!source.startsWith("PDM Button "))continue;
+            const auto mode=values["pdmButton"+source.section(' ',2,2)+"Mode"].toString();
+            const int steps=mode=="momentaryPdm"?2:mode.toInt();
+            if(mode=="false" || (steps && values[route+"State"].toInt(-1)>=steps))return source;
+        }
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             for(int i=1;i<=(kind=="obd"?1:kind=="rx"?8:4);++i){
                 const QString p=kind+QString::number(i);
@@ -849,7 +903,14 @@ public:
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm"};
+        const auto pdm=data["pdm"].toObject();
+        const auto bus=pdm["pdmBus"].toString();
+        if(pdm["pdmInstalled"].toString()=="true" && !bus.isEmpty()){
+            const auto rate=data["can"].toObject().value(bus=="CAN 1"?"canBaudRate":"can2BaudRate").toString();
+            const auto wanted=pdm["pdmKeypad"].toString()=="Grayhill 15 • CANopen"?QString("1Mbps"):pdm["pdmRate"].toString();
+            if(!rate.isEmpty() && !wanted.isEmpty() && rate!=wanted)return reject("PDM / "+bus+" / "+wanted);
+        }
         for(auto part=data.begin();part!=data.end();++part){
             if(!sections.contains(part.key()) || !part.value().isObject())return reject(part.key());
             const auto values=part.value().toObject();
@@ -891,6 +952,11 @@ public:
         tabs=new QTabWidget;
         layout->addWidget(tabs,1);layout->addLayout(bar);
         for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
+        if(id=="pdm"){
+            tabs->setObjectName("pdmTabs");
+            note->setText(tr3("External PDM • Offline only. Grayhill 15 requires CANopen, 1 Mbit/s on both devices and no direct ECU keypad.|PDM externo • Apenas offline. O Grayhill 15 requer CANopen, 1 Mbit/s nos dois dispositivos e teclado direto da ECU desativado.|Externes PDM • Nur offline. Grayhill 15 benötigt CANopen, 1 Mbit/s auf beiden Geräten und kein direktes ECU-Tastenfeld."));
+            note->setWordWrap(true);
+        }
         const auto depends=[this](QString key,QString value,QStringList fields){
             auto *source=cells.value(key).choice;
             auto refresh=[=]{

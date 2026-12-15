@@ -3735,6 +3735,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             if(values.isEmpty())controls.remove(it.key());
             else controls.insert(it.key(),values);
         }
+        if(!tunuino::TnDraft::validProject(controls,error))return QJsonObject{};
         if(!controls.isEmpty())doc.insert("controls",controls);
         return doc;
     };
@@ -4955,11 +4956,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     draftLink(speedRoot,"Target slip","slip");
     auto *canRoot=section("CAN Bus");
     draftLink(canRoot,"CAN Bus settings","can");
-    unavailable(canRoot,{"CAN modules","CAN protocols"});
+    const auto pdmLink=[=](QTreeWidgetItem *root,QString title,int page){
+        draftLink(root,title,"pdm");
+        root->child(root->childCount()-1)->setData(0,Qt::UserRole+10,page);
+    };
+    pdmLink(canRoot,"CAN Modules",0);
+    unavailable(canRoot,{"CAN protocols"});
     draftLink(canRoot,"CAN OBD2 input","obd");
     unavailable(canRoot,{"CAN tools"});
     draftLink(canRoot,"CAN inputs","rx");
     draftLink(canRoot,"CAN outputs","tx");
+    auto *keypadRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Keypad"});
+    pdmLink(keypadRoot,"Keypad settings",2);
+    pdmLink(keypadRoot,"Button settings",3);
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
@@ -4971,6 +4980,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *tuningRoot=section("Tuning");
     addPageLink(tuningRoot,findPage("page/12"));
     addGroup(tuningRoot,logCategory);
+    auto *pdmRoot=section("PDM");
+    pdmLink(pdmRoot,"PDM settings",1);
+    pdmLink(pdmRoot,"Keypad settings",2);
+    pdmLink(pdmRoot,"Button settings",3);
+    pdmLink(pdmRoot,"Internal outputs",4);
     auto *home=new QWidget(workspace->viewport());
     home->setObjectName("StartPage");
     home->setStyleSheet("#StartPage{background:black;} #StartPage QLabel{color:#f4f4f4;background:black;font:9pt 'Segoe UI';}"
@@ -5060,6 +5074,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                 auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
                 editor->loadProject(*storedControls);
                 draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
+            }
+            if(draftId=="pdm"){
+                draft->setWindowTitle("PDM • Offline");
+                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
+                    editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
             }
             showTool(draft.data());
             return;

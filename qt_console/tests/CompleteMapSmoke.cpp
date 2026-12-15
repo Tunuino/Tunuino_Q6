@@ -139,7 +139,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *indexTree=window.findChild<QTreeWidget*>("TuningIndex");
     auto *indexTab=window.findChild<QPushButton*>("tuneMode");
     CHECK(indexTree && indexTab && indexTab->isChecked() && !indexTree->isHidden());
-    CHECK(indexTree->topLevelItemCount()==15);
+    CHECK(indexTree->topLevelItemCount()==16);
     {
         auto *config=indexTree->topLevelItem(1);
         CHECK(config->isExpanded());
@@ -169,11 +169,41 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(3)->child(0)->data(0,Qt::UserRole).toString()=="page/0");
     CHECK(indexTree->topLevelItem(7)->childCount()==5);
     CHECK(indexTree->topLevelItem(8)->childCount()>=7);
-    CHECK(indexTree->topLevelItem(9)->childCount()==7 && !indexTree->topLevelItem(9)->isDisabled());
+    CHECK(indexTree->topLevelItem(9)->childCount()==8 && !indexTree->topLevelItem(9)->isDisabled());
     CHECK(!indexTree->topLevelItem(9)->child(0)->isDisabled());
-    CHECK(indexTree->topLevelItem(9)->child(1)->isDisabled());
+    CHECK(!indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
         const auto previous=project->capture(error);
+        {
+            auto *can=indexTree->topLevelItem(9);
+            auto *pdm=indexTree->topLevelItem(15);
+            CHECK(pdm->text(0)=="PDM" && pdm->childCount()==4);
+            indexTree->itemClicked(can->child(1),0);app.processEvents();
+            auto *editor=dynamic_cast<tunuino::TnDraft*>(window.findChild<QWidget*>("tnDraft_pdm"));
+            CHECK(editor);
+            auto *tabs=editor->findChild<QTabWidget*>("pdmTabs");
+            CHECK(tabs && tabs->currentIndex()==0);
+            const auto empty=editor->snapshot(error);
+            indexTree->itemClicked(can->child(7)->child(0),0);app.processEvents();
+            CHECK(tabs->currentIndex()==2);
+            indexTree->itemClicked(pdm->child(3),0);app.processEvents();
+            CHECK(tabs->currentIndex()==4);
+            QJsonObject settings{{"pdmInstalled","true"},{"pdmBus","CAN 2"},{"pdmRate","1Mbps"},
+                {"pdmKeypad","Grayhill 15 • CANopen"},{"pdmButton15Mode","3"},
+                {"pdmRoute1Source","PDM Button 15 State"},{"pdmRoute1State",2}};
+            QJsonObject projectData{{"pdm",settings},{"can",QJsonObject{{"can2BaudRate","500kbps"}}}};
+            CHECK(!tunuino::TnDraft::validProject(projectData,error));
+            projectData["can"]=QJsonObject{{"can2BaudRate","1Mbps"}};
+            CHECK(tunuino::TnDraft::validProject(projectData,error));
+            editor->loadProject(projectData);
+            CHECK(editor->snapshot(error)["values"].toObject()==settings);
+            settings["pdmRoute1State"]=3;
+            CHECK(!tunuino::TnDraft::inconsistent(settings).isEmpty());
+            settings["pdmRoute1State"]=2;
+            settings["pdmRate"]="500kbps";
+            CHECK(!tunuino::TnDraft::inconsistent(settings).isEmpty());
+            CHECK(editor->restore(empty,error));
+        }
         const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0},{9,3},{9,5},{9,6}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
