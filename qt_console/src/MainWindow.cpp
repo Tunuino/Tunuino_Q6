@@ -3703,8 +3703,10 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
     const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
     const auto storedControls=QSharedPointer<QJsonObject>::create();
+    const auto syncDrive=QSharedPointer<std::function<void(QString)>>::create();
     const auto loadControls=[=](const QJsonObject &controls){
         *storedControls=controls;
+        if(*syncDrive)(*syncDrive)(controls.value("protocols").toObject().value("protoDrive").toString());
         for(auto window:*drafts)if(window){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->loadProject(controls);
         }
@@ -4947,6 +4949,36 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     draftLink(sportRoot,"Shift cut","shift");
     draftLink(sportRoot,"Power management","power");
     auto *powerEntry=sportRoot->child(sportRoot->childCount()-1);
+    const auto driveRoot=QSharedPointer<QTreeWidgetItem*>::create(nullptr);
+    *syncDrive=[=](QString protocol){
+        QString key,title;
+        if(protocol.startsWith("VAG Automatic")){key="dsg";title="DSG";}
+        else if(protocol.startsWith("BMW DCT")){key="dct";title="DCT";}
+        else if(protocol=="Dodge 8HP"){key="hp8";title="Dodge 8HP";}
+        if(*driveRoot && (*driveRoot)->text(0)==title)return;
+        if(*driveRoot){
+            auto *previous=drafts->value((*driveRoot)->child(0)->data(0,Qt::UserRole+9).toString()).data();
+            if(previous)previous->hide();
+            delete *driveRoot;*driveRoot=nullptr;
+        }
+        if(auto *blip=drafts->value("blip").data())blip->hide();
+        for(int i=sportRoot->childCount()-1;i>=0;--i)
+            if(sportRoot->child(i)->data(0,Qt::UserRole+9)=="blip")delete sportRoot->child(i);
+        if(key.isEmpty())return;
+        auto *root=new QTreeWidgetItem(QStringList{title});
+        *driveRoot=root;
+        root->setFont(0,sportRoot->font(0));
+        tuneTree->insertTopLevelItem(tuneTree->indexOfTopLevelItem(sportRoot),root);
+        draftLink(root,title+" Settings",key);
+        draftLink(root,title+" Control",key);
+        root->child(1)->setData(0,Qt::UserRole+10,1);
+        root->setExpanded(true);
+        if(key=="dsg" || key=="dct"){
+            draftLink(sportRoot,"Throttle Blip","blip");
+            auto *item=sportRoot->takeChild(sportRoot->childCount()-1);
+            sportRoot->insertChild(sportRoot->indexOfChild(powerEntry),item);
+        }
+    };
     auto *speedRoot=section("Speed/Gear");
     draftLink(speedRoot,"Speed/Gear","gear");
     draftLink(speedRoot,"Wheel setup","wheel");
@@ -5090,10 +5122,14 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             auto &draft=(*drafts)[draftId];
             if(!draft){
                 auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
+                if(draftId=="protocols"){
+                    auto *drive=editor->findChild<QComboBox*>("f4_protoDrive");
+                    connect(drive,&QComboBox::currentIndexChanged,tuneTree,[=]{(*syncDrive)(drive->currentData().toString());});
+                }
                 editor->loadProject(*storedControls);
                 draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
             }
-            if(draftId=="rx" || draftId=="tx" || draftId=="wheel"){
+            if(draftId=="rx" || draftId=="tx" || draftId=="wheel" || draftId=="dsg" || draftId=="dct" || draftId=="hp8"){
                 draft->setWindowTitle(entry->text(0));
                 if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
                     editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());

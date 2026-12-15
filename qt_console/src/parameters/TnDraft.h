@@ -328,6 +328,92 @@ class TnDraft final : public QWidget {
         auto number=[](QString key,QString label,double high,QString unit="",double low=0,int decimals=0){
             return Field{key,label,unit,low,high,decimals,0,1,1,{}};
         };
+        result.append(Group{"dsg","DSG Settings",{
+            choice("dsgTransmissiontype","Transmission type",{"DQ250","DQ500"}),
+            choice("dsgShiftertype","Shifter type",{"OEM DSG shifter","Shifter emulation"}),
+            choice("dsgPaddletype","Paddle type",{"OEM DSG paddles","Digital inputs"}),
+            choice("dsgCANemulation","CAN emulation",{"No emulation","Full emulation","Custom emulation"}),
+        }});
+        result.append(Group{"dsgControl","DSG Control",{
+            Field{"dsgControlTorquecontrol","Torque control","Nm",0,10000,1,0,8,8,{}},
+        }});
+        result.append(Group{"dct","DCT Settings",{
+            choice("dctTransmissiontype","Transmission type",{"GEN1 BMW 335","GEN1 BMW M3 GTS","GEN2 BMW M4 custom"}),
+            choice("dctShiftertype","Shifter type",{"OEM BMW shifter","Shifter emulation"}),
+            choice("dctTCUspeedsource","TCU speed source",{"Vehicle speed","Undriven wheel speed","Driven wheel speed","Undriven & driven wheel speeds","Dyno mode"}),
+            number("dctSpeedgearratiocorrection","Speed gear ratio correction",100,"%",-100,1),
+            number("dctClutchkicktime","Clutch kick time",60000,"ms",0,0),
+            number("dctMaximumreportedtorque","Maximum reported torque",10000,"Nm",0,0),
+            choice("dctShiftcutsource","Shiftcut source",{"Torque request from TCU","Shift signal from TCU"}),
+            number("dctBlipdelay","Blip delay",60000,"ms",0,0),
+            choice("dctClutchslipenginecut","Clutch slip engine cut",{"Disabled","Enabled"}),
+            number("dctMaxclutchsliponload","Max clutch slip on load",50000,"rpm",0,0),
+            number("dctMaxclutchslipduringshifting","Max clutch slip during shifting",50000,"rpm",0,0),
+            number("dctMaxupshifttimelowload","Max upshift time (low load)",60000,"ms",0,0),
+            number("dctMaxupshifttimenormalload","Max upshift time (normal load)",60000,"ms",0,0),
+            number("dctMaxupshifttimehighload","Max upshift time (high load)",60000,"ms",0,0),
+            number("dctMaxdownshifttime","Max downshift time",60000,"ms",0,0),
+            choice("dctTCUdiagnosticrequests","TCU diagnostic requests",{"Disabled","Enabled"}),
+        }});
+        result.append(Group{"dctControl","DCT Control",{
+            Field{"dctControlTorqueduringlaunch","Torque during launch","Nm",0,10000,1,0,8,8,{}},
+            Field{"dctControlBurnoutRPM","Burnout RPM","rpm",0,50000,1,0,8,8,{}},
+            number("dctControlTorquebeforeburnoutRPM","Torque before burnout RPM",10000,"Nm",0,0),
+            choice("dctControlAfterburnoutRPM","After burnout RPM",{"Maximum torque","Regular torque table"}),
+            Field{"dctControlDCTtorque","DCT torque","Nm",0,10000,1,0,8,8,{}},
+            Field{"dctControlDCTreportedthrottleangle","DCT reported throttle angle","%",0,100,1,0,8,8,{}},
+            Field{"dctControlDCTtorquecorrection","DCT torque correction","%",-100,100,1,0,8,8,{}},
+        }});
+        result.append(Group{"hp8","Dodge 8HP Settings",{
+            choice("hp8TransmissionTCU","Transmission TCU",{"8HP70 / 8HP90","8HP45"}),
+            choice("hp8Transmissionmode","Transmission mode",{"STREET","SPORT","TRACK","DRAG","Analog input / user table"}),
+            choice("hp8Shiftertype","Shifter type",{"OE Dodge shifter","Shifter emulation","BMW Fxx 8HP shifter","SEQ shifter"}),
+            choice("hp8Shiftstrategy","Shift strategy",{"TCU maps","Shift point table"}),
+            number("hp8Blipdelay","Blip delay",60000,"ms",0,0),
+            number("hp8Manualmodeupshiftoffset","Manual mode upshift offset",50000,"rpm",-50000,0),
+            choice("hp8Manualmodedownshiftprevention","Manual mode downshift prevention",{"Disabled","Enabled"}),
+            choice("hp8LimitmaxgearinDrive","Limit max gear in Drive",{"Disabled","1","2","3","4","5","6","7","8"}),
+            number("hp8EnablekickdownaboveTPS","Enable kickdown above TPS",100,"%",0,1),
+            choice("hp8Kickdownlowerlimitgear","Kickdown lower limit gear",{"1","2","3","4","5","6","7","8"}),
+            number("hp8Transbrakebumptime","Transbrake bump time",60000,"ms",0,0),
+            number("hp8Transbrakebumppressurecorrection","Transbrake bump pressure correction",100,"%",-100,1),
+            number("hp8Clutchclampstart","Clutch clamp start",100,"%",0,1),
+            number("hp8Clutchclampend","Clutch clamp end",100,"%",0,1),
+            number("hp8Vehicletakeoffclutchpressureramptime","Vehicle takeoff clutch pressure ramp time",60000,"ms",0,0),
+            number("hp8Launchcontrolclutchpressurecorrection","Launch control clutch pressure correction",100,"%",-100,1),
+            number("hp8Launchcontrolclutchpressureramptime","Launch control clutch pressure ramp time",60000,"ms",0,0),
+            number("hp8Clutchkickenablespeed","Clutchkick enable speed",1000,"km/h",0,0),
+            number("hp8Clutchkickpressurerampbacktime","Clutchkick pressure rampback time",60000,"ms",0,0),
+            choice("hp8AutoeraseTCUDTC","Auto erase TCU DTC",{"Disabled","Enabled"}),
+        }});
+        result.append(Group{"hp8Control","Dodge 8HP Control",{
+            Field{"hp8Control8HPtorque","8HP torque","Nm",0,10000,1,0,8,8,{}},
+            Field{"hp8Control8HPtorquecorrection","8HP torque correction","%",-100,100,1,0,8,8,{}},
+            Field{"hp8Control8HPautoshifttargets","8HP auto shift targets","rpm",0,50000,1,0,8,8,{}},
+        }});
+        result.append(Group{"blip","Throttle Blip",{
+            choice("blipEnable","Enable",{"Disabled","Enabled always","Enabled by digital input"}),
+            choice("blipAnaloggearsensorfeedback","Analog gear sensor feedback",{"Disabled","Enabled"}),
+            number("blipEnablebelowTPS","Enable below TPS",100,"%",0,1),
+            number("blipMinimumtimebeforereactivation","Minimum time before reactivation",60000,"ms",0,0),
+            choice("blipRevmatchlimiter","Rev match limiter",{"Disabled","Enabled"}),
+            number("blipRevmatchoffset","Rev match offset",50000,"rpm",-50000,0),
+            choice("blipLimitertype","Limiter type",{"Ignition cut","Fuel cut"}),
+            choice("blipGearcount","Gear count",{"1","2","3","4","5","6","7","8","9","10"}),
+            number("blipGear1ratio","Gear 1 ratio",100,"ratio",0,3),
+            number("blipGear2ratio","Gear 2 ratio",100,"ratio",0,3),
+            number("blipGear3ratio","Gear 3 ratio",100,"ratio",0,3),
+            number("blipGear4ratio","Gear 4 ratio",100,"ratio",0,3),
+            number("blipGear5ratio","Gear 5 ratio",100,"ratio",0,3),
+            number("blipGear6ratio","Gear 6 ratio",100,"ratio",0,3),
+            number("blipGear7ratio","Gear 7 ratio",100,"ratio",0,3),
+            number("blipGear8ratio","Gear 8 ratio",100,"ratio",0,3),
+            number("blipGear9ratio","Gear 9 ratio",100,"ratio",0,3),
+            number("blipGear10ratio","Gear 10 ratio",100,"ratio",0,3),
+            choice("blipAddedair","Added air",{"Solenoid","E-Throttle"}),
+            Field{"blipBliptime","Blip time","ms",0,60000,1,0,8,8,{}},
+            Field{"blipThrottletarget","Throttle target","%",0,100,1,0,8,8,{}},
+        }});
         result.append(Group{"gearSpeed","Speed sensor|Sensor de velocidade|Geschwindigkeitssensor",{
             choice("sgSource","Speed source|Fonte de velocidade|Geschwindigkeitsquelle",{"CAN-bus (OEM protocol)","CAN-bus (powertrain control)","Driven wheel speed","GPS Speed","MDash (use with caution)","Undriven wheel speed","VSS (single speed sensor, old system)"})
         }});
@@ -571,6 +657,7 @@ class TnDraft final : public QWidget {
                 if((proto || key.startsWith("sg")) && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
                 if((proto || key.startsWith("sg")) && v=="false")label=option("offProtocol");
                 if(key.startsWith("sg") && v!="false" && v!="true")label=v;
+                if(key=="protoDrive" && v.startsWith("VAG Automatic"))label+=" (500Kbit)";
                 box->addItem(label,v);
             }
             if(key.startsWith("sg")){
@@ -693,6 +780,7 @@ class TnDraft final : public QWidget {
                         const int width=f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
                         w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
                     }
+                    if(f.key=="protoDrive")w->setFixedWidth(435);
                     if(speed)w->setFixedWidth(f.key=="sgSource"?216:f.key=="sgMode"?270:f.options.isEmpty()?100:194);
                     if(f.key.startsWith("sgKph")){
                         auto *wrap=new QWidget;wrap->setObjectName("row_"+f.key);
@@ -955,6 +1043,21 @@ class TnDraft final : public QWidget {
             const auto num=g.id.mid(2);
             panel->setTitle((g.id.startsWith("rx")?tr3("CAN input value |Entrada CAN |CAN-Eingang "):tr3("CAN Output |Saída CAN |CAN-Ausgang "))+num);
         }
+        if(g.id=="blip"){
+            auto *air=cells.value("blipAddedair").choice;
+            auto *count=cells.value("blipGearcount").choice;
+            auto *target=panel->findChild<QTableWidget*>("grid_blipThrottletarget");
+            auto refresh=[this,form,air,count,target]{
+                int n=count->currentData().toString().toInt();
+                for(int i=1;i<=10;++i)form->setRowVisible(cells.value(QString("blipGear%1ratio").arg(i)).number,i<=n);
+                bool etb=air->currentData().toString()=="E-Throttle";
+                form->setRowVisible(target,etb);
+                int row=0;QFormLayout::ItemRole role;form->getWidgetPosition(target,&row,&role);
+                if(row>0)form->setRowVisible(row-1,etb);
+            };
+            connect(air,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(count,&QComboBox::currentIndexChanged,panel,refresh);refresh();
+        }
         if(g.id=="gearCalculation"){
             auto *mode=cells.value("sgMode").choice;
             auto *count=cells.value("sgCount").number;
@@ -1167,7 +1270,7 @@ public:
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm","protocols"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm","protocols","dsg","dct","hp8","blip"};
         const auto pdm=data["pdm"].toObject();
         const auto bus=pdm["pdmBus"].toString("CAN 1");
         if(pdm["pdmInstalled"].toString()=="true"){
@@ -1242,7 +1345,7 @@ public:
                 "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:18px;border:1px solid #87878b;padding:1px 4px;}"
                 "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
         }else for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
-        if(id=="wheel")tabs->tabBar()->hide();
+        if(id=="wheel" || id=="dsg" || id=="dct" || id=="hp8" || id=="blip")tabs->tabBar()->hide();
         if(id=="pdm"){
             tabs->setObjectName("pdmTabs");
             auto updatePage=[=](int index){

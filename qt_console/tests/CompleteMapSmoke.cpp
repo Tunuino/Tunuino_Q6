@@ -219,6 +219,30 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *protocols=dynamic_cast<tunuino::TnDraft*>(window.findChild<QWidget*>("tnDraft_protocols"));
             CHECK(protocols && protocols->isVisible());
             const auto emptyProtocols=protocols->snapshot(error);
+            auto *drive=protocols->findChild<QComboBox*>("f4_protoDrive");CHECK(drive);
+            auto *sport=indexTree->topLevelItem(7);
+            for(auto name:QStringList{"DSG","Dodge 8HP","DCT"}){
+                int pos=drive->findText(name=="DSG"?"VAG Automatic":name=="DCT"?"BMW DCT":name,Qt::MatchStartsWith);
+                CHECK(pos>0);drive->setCurrentIndex(pos);
+                auto *box=indexTree->topLevelItem(7);
+                CHECK(box->text(0)==name && indexTree->topLevelItem(8)==sport && box->childCount()==2);
+                for(int i=0;i<2;++i){
+                    CHECK(box->child(i)->text(0)==name+(i?" Control":" Settings"));
+                    indexTree->itemClicked(box->child(i),0);app.processEvents();
+                    auto *editor=window.findChild<QWidget*>("tnDraft_"+box->child(i)->data(0,Qt::UserRole+9).toString());
+                    CHECK(editor && editor->findChild<QTabWidget*>()->currentIndex()==i);
+                }
+                if(name=="DSG"){
+                    CHECK(sport->child(4)->text(0)=="Throttle Blip");
+                    indexTree->itemClicked(sport->child(4),0);app.processEvents();
+                    CHECK(window.findChild<QWidget*>("tnDraft_blip"));
+                }
+                indexTree->itemClicked(can->child(2),0);app.processEvents();
+            }
+            const auto dctDoc=protocols->snapshot(error);
+            CHECK(protocols->restore(emptyProtocols,error) && indexTree->topLevelItem(7)==sport);
+            CHECK(protocols->restore(dctDoc,error) && indexTree->topLevelItem(7)->text(0)=="DCT");
+            CHECK(protocols->restore(emptyProtocols,error) && sport->childCount()==5);
             auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");
             auto *offset=protocols->findChild<QLineEdit*>("f4_protoOffset");
             auto *preview=protocols->findChild<QLabel*>("kmsPreview");
