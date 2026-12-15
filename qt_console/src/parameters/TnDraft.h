@@ -304,10 +304,52 @@ class TnDraft final : public QWidget {
         auto number=[](QString key,QString label,double high,QString unit="",double low=0,int decimals=0){
             return Field{key,label,unit,low,high,decimals,0,1,1,{}};
         };
+        result.append(Group{"protocols","Generic CAN|CAN genérico|Allgemeines CAN",{
+            choice("protoOutput","Output Protocol|Protocolo de saída CAN|CAN-Ausgabeprotokoll",{"offProtocol","Default 1.2","Default 1.3","KMS CAN display"}),
+            choice("protoBus","CAN Bus (Output Protocol)|CAN de saída|CAN-Ausgang",{"CAN 1","CAN 2"}),
+            number("protoOffset","CAN ID Offset|Desvio do ID CAN|CAN-ID-Offset",536870911,"",-536870911),
+            choice("protoRate","Message rate|Frequência das mensagens|Nachrichtenrate",{"10/50 Hz","customRate"}),
+            number("protoSlow","Slow package rate|Pacotes lentos|Langsame Pakete",1000,"Hz",1),
+            number("protoFast","Fast package rate|Pacotes rápidos|Schnelle Pakete",1000,"Hz",1)
+        }});
+        result.append(Group{"protocolsOBD","OBD-II",{
+            choice("protoObd","OBD-II over CAN|OBD-II por CAN|OBD-II über CAN",{"false","true"}),
+            choice("protoObdBus","CAN bus (OBD-II)|Barramento CAN (OBD-II)|CAN-Bus (OBD-II)",{"CAN 1","CAN 2"}),
+            choice("protoCompliance","OBD Compliance|Norma OBD|OBD-Standard",{"OBD-II (CARB)","OBD (EPA)","OBD + OBD-II","OBD-I","Not OBD compliant","EOBD","EOBD + OBD-II","EOBD + OBD","EOBD + OBD + OBD-II"}),
+            number("protoVin","OBD-II VIN",0)
+        }});
+        result.append(Group{"protocolsVehicle","Vehicle CAN integration|Integração CAN do veículo|Fahrzeug-CAN-Integration",{
+            choice("protoBrake","Use brake switch|Usar interruptor de travão|Bremsschalter verwenden",{"false","true"}),
+            choice("protoClutch","Use clutch switch|Usar interruptor de embraiagem|Kupplungsschalter verwenden",{"false","true"}),
+            choice("protoSpeed","Use vehicle/wheel speed|Usar velocidade do veículo/rodas|Fahrzeug- oder Raddrehzahl verwenden",{"false","true"}),
+            choice("protoEsp","Use ESP/DSC button|Usar botão ESP/DSC|ESP/DSC-Taste verwenden",{"false","true"}),
+            choice("protoAc","Use AC switch|Usar interruptor de A/C|Klimaschalter verwenden",{"false","true"}),
+            choice("protoCruise","Use Cruise Buttons|Usar botões do regulador de velocidade|Tempomattasten verwenden",{"false","true"}),
+            choice("protoModel","Vehicle Model Integration|Modelo do veículo|Fahrzeugmodell",{"offProtocol","Audi A4 B7 VAG PL47 2006 (MED 9.1)","Audi RS6 C5 VAG PL45 (ME 7.1.1)","Audi S3 1.8T 2003 VAG PQ34 (ME 7.5)","Audi S3 8P VAG PQ35/36 2010 (MED 9.1)","Audi S4 B6 VAG PL46 (ME 7.1.1)","BMW E39 M5 (MSS52)","BMW E46 328i (MS42)","BMW E46 330i (MS43)","BMW E9x (MSS60)","CAN-AM Maverick X3 XRS Turbo RR 2020","Corvette C6 (GM E38 ECM)","Fiat 500 / Abarth","Ford Falcon FG /FG X","Ford Fiesta / Fusion (B256/B226, 2002-2008)","Ford Focus RS/ST 2005 - 2012 (ME 9.0)","Ford Mustang S197 (2005-2009)","Ford Mustang S197 (2011-2014)","Ford Mustang S197 GT500 (2010)","Ford Mustang S550 (2015-2017)","GM Epsilon (Opel Vectra C / Signum, Saab 9-3 SS (2003-))","GM PPEI Opel/Vauxhall Corsa D OPC/VXR (ME 7.6.3)","Honda S2000 AP2 2006-2009 (DBW / VSA)","KTM quickshift","Land Rover Defender (L316) Puma","Lotus Elise/Exige 2007/2009","Lotus Elise/Exige 2010","Lotus Elise/Exige 2017","Mazda BT-50 / Ford Ranger (2006–2011)","Mazda RX8","Mercedes-Benz W203/W209/W211","Nissan 350Z (ECCS 2)","Nissan Patrol TB48 Y61 (ME C23)","Porsche 996 2001 (ME 7.8)","Porsche Boxster 2003 with PSM (ME 7.8)","PSA Peugeot / Citroën (206, 207, 307, C2, C3, C4)","Renault Clio II (X65) phase 2/3, 2001-2012","Skidoo 900R 2022 (Bosch MG1C)","Skidoo 900R 2024 (Bosch MG1C)","Skidoo 900T 2019-2022 (Bosch ME17.8.5)","Suzuki Jimny 2018","Suzuki Swift (ZC32)","Toyota Auris/Corolla E150 (ZR)","Toyota GT86","Volvo C30 (ME9.0)","Volvo ME 7.0.1 (250kbit)","Volvo ME 7.0.1 2005+","VW Golf MK5 R32 MT VAG PL46","VW Passat 3C (R36) VAG PQ36 2008 (MED 9.1)","VW Polo IV (9N3) GTI CUP PQ34 (ME 7.5)"}),
+            choice("protoModelBus","CAN Bus (Vehicle Model)|CAN do veículo|Fahrzeug-CAN",{"CAN 1","CAN 2"}),
+            choice("protoDrive","Powertrain Integration|Grupo motopropulsor|Antriebsstrang",{"offProtocol","BMW DCT (GS7D36SG) transmission control","CANTCU","Dodge 8HP","External TCU control","Mercedes 722.6 / NAG1 (EGS52)","Turbolamik control","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control","VW Haldex GEN1"}),
+            choice("protoDriveBus","CAN Bus (Powertrain Integration)|CAN da transmissão|Antriebs-CAN",{"CAN 1","CAN 2"})
+        }});
+        result.append(Group{"protocolsPeripheral","Peripheral Integration|Periféricos|Peripherie",{
+            choice("protoPeripheral","Peripheral Integration Protocol|Protocolo de periféricos|Peripherieprotokoll",{"offProtocol","BMW E8/E9x Electric Power Steering","BMW E9x EKPM (Fuel Pump Control Module)","BMW E85 EKPM (Fuel Pump Control Module)","Ecutek RaceRom9 Port Injection","Toyota Prius NHW20 Electric Power Steering","Volvo Power steering"}),
+            choice("protoPeripheralBus","CAN Bus (Peripheral)|CAN dos periféricos|Peripherie-CAN",{"CAN 1","CAN 2"})
+        }});
+        result.append(Group{"protocolsShifter","Shifter Integration|Seletor de mudanças|Wählhebel",{
+            choice("protoShifter","Shifter Integration Protocol|Protocolo do seletor|Wählhebelprotokoll",{"offProtocol","BMW Fxx DCT"}),
+            choice("protoShifterBus","CAN Bus (Shifter)|CAN do seletor|Wählhebel-CAN",{"CAN 1","CAN 2"})
+        }});
         result.append(Group{"pdmModules","CAN Modules|Módulos CAN|CAN-Module",{
             choice("pdmBus","Module CAN bus|Barramento dos módulos|Modulbus",{"CAN 1","CAN 2"}),
-            choice("pdmInstalled","External PDM|PDM externo|Externes PDM",{"false","true"})
+            choice("pdmInstalled","External PDM|PDM externo|Externes PDM",{"false","true"}),
+            choice("moduleKeypad","Keypad|Teclado|Tastenfeld",{"notInstalled","installed"}),
+            choice("moduleWbo","WBO Modules|Módulos WBO|WBO-Module",{"notInstalled","installed"})
         }});
+        for(int i=1;i<=4;++i)
+            result.last().fields<<choice("modulePwm"+QString::number(i),QString("PWM module %1|Módulo PWM %1|PWM-Modul %1").arg(i),{"notInstalled","installed"});
+        for(int i=1;i<=4;++i)
+            result.last().fields<<choice("moduleExpansion"+QString::number(i),QString("Expansion module %1|Módulo de expansão %1|Erweiterungsmodul %1").arg(i),{"notInstalled","installed"});
+        for(auto type:QStringList{"Input","8 Output","E-Throttle"})
+            result.last().fields<<choice("legacy"+QString(type).remove(' '),type+" module (legacy)",{"notInstalled","installed"});
         result.append(Group{"pdmSettings","PDM settings|Definições do PDM|PDM-Einstellungen",{
             choice("pdmRate","PDM CAN bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
             choice("pdmSupply","5 V output|Saída de 5 V|5-V-Ausgang",{"alwaysOnPdm","ecuOnPdm"}),
@@ -404,6 +446,10 @@ class TnDraft final : public QWidget {
             {"ign300","Ignition + 5 min|Ignição + 5 min|Zündung + 5 min"},
             {"momentaryPdm","Momentary|Momentâneo|Taster"},
             {"greenPdm","Green|Verde|Grün"},{"orangePdm","Orange|Laranja|Orange"},{"redPdm","Red|Vermelho|Rot"},
+            {"notInstalled","Not installed|Não instalado|Nicht installiert"},
+            {"installed","Installed|Instalado|Installiert"},
+            {"offProtocol","Disabled|Desativado|Deaktiviert"},
+            {"customRate","User settings|Personalizado|Benutzerdefiniert"},
             {"byteOffset","Bytes|Bytes|Bytes"},
             {"bitOffset","Bits|Bits|Bits"},
             {"equal","Must match|Tem de coincidir|Muss übereinstimmen"},
@@ -469,6 +515,7 @@ class TnDraft final : public QWidget {
             line->setPlaceholderText(QString::fromUtf8("—"));
             line->setMaxLength(20);
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
+            if(key=="protoVin"){line->setMaxLength(17);line->setToolTip("VIN • 17 • A-Z / 0-9");}
             if(key.startsWith("rx") && key.endsWith("Timeout"))line->setToolTip("0 – 65.535 s");
             connect(line,&QLineEdit::textChanged,this,[this]{edited();});
             widget=line;
@@ -508,7 +555,7 @@ class TnDraft final : public QWidget {
         if(dlg.exec()==QDialog::Accepted)
             target->setText(QString::number(nominalMm(width->value(),profile->value(),rim->value()),'f',1));
     }
-    void addGroup(const Group &g){
+    void addGroup(const Group &g,QVBoxLayout *combined=nullptr){
         auto *scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
         auto *body=new QWidget;
@@ -530,6 +577,10 @@ class TnDraft final : public QWidget {
                     row->addWidget(w);row->addWidget(calc);row->addStretch();
                     connect(calc,&QPushButton::clicked,this,[this,w]{calculateWheel(static_cast<QLineEdit*>(w));});
                     form->addRow(title,row);
+                }else if(combined){
+                    auto *label=new QLabel(title);label->setFixedWidth(205);
+                    w->setFixedWidth(f.options.size()>6 || f.key=="protoShifter"?355:175);
+                    form->addRow(label,w);
                 }else form->addRow(title,w);
             }else{
                 auto *table=new QTableWidget(f.rows,f.cols);
@@ -564,6 +615,46 @@ class TnDraft final : public QWidget {
                 form->addRow(new QLabel(title));
                 form->addRow(table);
             }
+        }
+        if(g.id=="protocols"){
+            auto *preview=new QLabel;
+            preview->setObjectName("kmsPreview");
+            preview->setWordWrap(true);
+            form->addRow("KMS CAN IDs",preview);
+            auto refresh=[this,form,preview]{
+                auto protocol=cells.value("protoOutput").choice->currentData().toString();
+                const bool kms=protocol=="KMS CAN display", v13=protocol=="Default 1.3";
+                const bool active=kms || v13 || protocol=="Default 1.2";
+                
+                form->setRowVisible(cells.value("protoOffset").number,active);
+                form->setRowVisible(cells.value("protoRate").choice,v13);
+                const bool custom=v13 && cells.value("protoRate").choice->currentData().toString()=="customRate";
+                for(auto name:{"protoSlow","protoFast"})form->setRowVisible(cells.value(name).number,custom);
+                form->setRowVisible(preview,kms);
+                if(!kms)return;
+                auto str=cells.value("protoOffset").number->text().trimmed();
+                bool ok=false;
+                const int delta=(str.isEmpty()?QString("0"):str).toInt(&ok);
+                if(!ok || delta< -40 || delta>1994){preview->setText("CAN ID Offset: -40 … 1994");return;}
+                QStringList list;
+                for(int id:{0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x35})
+                    list<<"0x"+QString::number(id+delta,16).toUpper().rightJustified(3,'0');
+                preview->setText(list.join("   "));
+            };
+            for(auto name:{"protoOutput","protoRate"})connect(cells.value(name).choice,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(cells.value("protoOffset").number,&QLineEdit::textChanged,panel,refresh);
+            refresh();
+        }
+        if(g.id=="protocolsOBD"){
+            auto *enabled=cells.value("protoObd").choice;
+            auto refresh=[this,form,enabled]{
+                const bool on=enabled->currentData().toString()=="true";
+                
+                form->setRowVisible(cells.value("protoCompliance").choice,on);
+                form->setRowVisible(cells.value("protoVin").number,on);
+            };
+            connect(enabled,&QComboBox::currentIndexChanged,panel,refresh);
+            refresh();
         }
         if(g.id.startsWith("rx")){
             auto *mode=cells.value(g.id+"Mode").choice;
@@ -731,9 +822,17 @@ class TnDraft final : public QWidget {
             const auto num=g.id.mid(2);
             panel->setTitle((g.id.startsWith("rx")?tr3("CAN input value |Entrada CAN |CAN-Eingang "):tr3("CAN Output |Saída CAN |CAN-Ausgang "))+num);
         }
-        tabs->addTab(scroll,tr3(g.title));
+        if(combined){
+            combined->addWidget(panel);
+            delete scroll;
+        }else tabs->addTab(scroll,tr3(g.title));
     }
     static bool valid(const Field &spec,const QJsonValue &v){
+        if(spec.key=="protoVin"){
+            const auto vin=v.toString();
+            for(auto ch:vin)if(!QString("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").contains(ch))return false;
+            return vin.size()==17;
+        }
         if(!spec.options.isEmpty())return v.isString() && spec.options.contains(v.toString());
         if(!v.isDouble())return false;
         const double n=v.toDouble();
@@ -841,6 +940,10 @@ public:
     }
     void selectPage(int page){tabs->setCurrentIndex(page);}
     static QString inconsistent(const QJsonObject &values){
+        if(values.value("protoOutput").toString()=="KMS CAN display"){
+            const double delta=values.value("protoOffset").toDouble();
+            if(delta< -40 || delta>1994)return "CAN ID Offset";
+        }
         if(values.value("pdmKeypad").toString()=="Grayhill 15 • CANopen"){
             if(values["pdmInstalled"].toString()=="false")return "Grayhill 15 / PDM";
             if(values["pdmRate"].toString()=="500kbps")return "Grayhill 15 / CAN 1 Mbit/s";
@@ -908,7 +1011,7 @@ public:
         const auto reject=[&](QString key){error="Invalid project controls: "+key;return false;};
         if(!controls.isObject())return reject("controls");
         const auto data=controls.toObject();
-        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm"};
+        static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm","protocols"};
         const auto pdm=data["pdm"].toObject();
         const auto bus=pdm["pdmBus"].toString();
         if(pdm["pdmInstalled"].toString()=="true" && !bus.isEmpty()){
@@ -961,7 +1064,20 @@ public:
             tabs->setStyleSheet("QTabWidget::pane{border:0;}");
         }
         layout->addWidget(tabs,1);layout->addLayout(bar);
-        for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
+        if(id=="protocols"){
+            auto *scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+            auto *body=new QWidget;auto *stack=new QVBoxLayout(body);
+            stack->setContentsMargins(5,2,6,6);stack->setSpacing(6);
+            auto *heading=new QLabel(tr3("CAN Protocols|Protocolos CAN|CAN-Protokolle"));
+            heading->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;");
+            stack->addWidget(heading);
+            for(const auto &g:catalog())if(g.id.startsWith(id))addGroup(g,stack);
+            stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,"CAN");tabs->tabBar()->hide();
+            body->setStyleSheet("QGroupBox{border:1px solid #d32b23;border-radius:6px;margin-top:8px;padding:12px 9px 5px;background:#1a1a1b;color:white;}"
+                "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 5px;background:#1a1a1b;} QLabel{background:transparent;color:white;}"
+                "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:18px;border:1px solid #87878b;padding:1px 4px;}"
+                "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
+        }else for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
         if(id=="pdm"){
             tabs->setObjectName("pdmTabs");
             note->setText(tr3("External PDM • Offline only. Grayhill 15 requires CANopen, 1 Mbit/s on both devices and no direct ECU keypad.|PDM externo • Apenas offline. O Grayhill 15 requer CANopen, 1 Mbit/s nos dois dispositivos e teclado direto da ECU desativado.|Externes PDM • Nur offline. Grayhill 15 benötigt CANopen, 1 Mbit/s auf beiden Geräten und kein direktes ECU-Tastenfeld."));
@@ -1038,6 +1154,11 @@ public:
             if(c.number){
                 auto str=c.number->text().trimmed();
                 if(str.isEmpty())continue;
+                if(it.key()=="protoVin"){
+                    value=str.toUpper();
+                    if(!valid(c.spec,value)){error=invalid(it.key());return {};}
+                    values.insert(it.key(),value);continue;
+                }
                 bool ok=false;double n=c.spec.unit=="ID" && str.startsWith("0x",Qt::CaseInsensitive)
                     ?str.toUInt(&ok,16):str.replace(',','.').toDouble(&ok);
                 if(!ok){error=invalid(it.key());return {};}
@@ -1068,6 +1189,7 @@ public:
         for(auto it=cells.cbegin();it!=cells.cend();++it){
             auto &c=it.value();auto v=values.value(it.key());
             if(c.number){
+                if(it.key()=="protoVin"){c.number->setText(v.toString());continue;}
                 const bool seconds=it.key().startsWith("rx") && it.key().endsWith("Timeout");
                 c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble()/(seconds?1000.:1.),'f',seconds?3:c.spec.decimals));
             }

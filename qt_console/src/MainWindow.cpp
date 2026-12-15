@@ -4932,13 +4932,6 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     for(const auto &key:{"ignition.limit","fuel.guard","fuel.cut"})addPageLink(limitsRoot,findPage(key));
     addGroup(section("Fuel"),fuelingCategory);
     addGroup(section("Ignition"),ignitionCategory);
-    const auto unavailable=[=](QTreeWidgetItem *root,QStringList names){
-        for(const auto &name:names){
-            auto *leaf=new QTreeWidgetItem(root,QStringList{name});
-            leaf->setData(0,Qt::UserRole+7,true);
-            leaf->setDisabled(true);
-        }
-    };
     const auto draftLink=[=](QTreeWidgetItem *root,QString title,QString id){
         auto *entry=new QTreeWidgetItem(root,QStringList{title});
         entry->setData(0,Qt::UserRole+9,id);
@@ -4969,7 +4962,7 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
         root->child(root->childCount()-1)->setData(0,Qt::UserRole+10,page);
     };
     pdmLink(canRoot,"CAN Modules",0);
-    unavailable(canRoot,{"CAN Protocols"});
+    draftLink(canRoot,"CAN Protocols","protocols");
     draftLink(canRoot,"CAN OBD2 input","obd");
     auto *canToolsRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Tools"});
     auto *analyzerEntry=new QTreeWidgetItem(canToolsRoot,QStringList{"CAN Analyzer"});

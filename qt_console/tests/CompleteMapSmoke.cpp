@@ -1,3 +1,4 @@
+#include <QTreeWidgetItemIterator>
 #include <QBuffer>
 #include "../src/CanTools.h"
 #include <QSpinBox>
@@ -108,6 +109,20 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         {QPainter draw(&comparison);draw.drawPixmap(0,0,startShot);draw.drawPixmap(0,startShot.height(),pinsShot);}
         CHECK(comparison.save(qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW")));
         auto *tree=window.findChild<QTreeWidget*>("TuningIndex");
+        for(QTreeWidgetItemIterator it(tree);*it;++it){
+            QStringList path;
+            for(auto *node=*it;node;node=node->parent())path.prepend(node->text(0));
+            std::cout<<"CONSOLE_MENU "<<((*it)->isDisabled()?"-":"+")<<path.join(" > ").toUtf8().constData()<<std::endl;
+        }
+        tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
+        auto *protocols=window.findChild<QWidget*>("tnDraft_protocols");CHECK(protocols);
+        auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");CHECK(kms);
+        kms->setCurrentIndex(kms->findData("KMS CAN display"));
+        protocols->findChild<QLineEdit*>("f4_protoOffset")->setText("2");
+        app.processEvents();
+        QByteArray shot;QBuffer out(&shot);out.open(QIODevice::WriteOnly);
+        if(protocols->grab().scaledToWidth(820,Qt::SmoothTransformation).save(&out,"PNG"))
+            for(int i=0;i<shot.size();i+=3000)std::cout<<"PROTOCOLS_PREVIEW "<<shot.mid(i,3000).toBase64().constData()<<std::endl;
         tree->itemClicked(tree->topLevelItem(9)->child(4)->child(0),0);
         app.processEvents();
         auto *panel=window.findChild<QTabWidget*>("offlineCanTools");
@@ -189,6 +204,29 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const auto previous=project->capture(error);
         {
             auto *can=indexTree->topLevelItem(9);
+            indexTree->itemClicked(can->child(2),0);app.processEvents();
+            auto *protocols=dynamic_cast<tunuino::TnDraft*>(window.findChild<QWidget*>("tnDraft_protocols"));
+            CHECK(protocols && protocols->isVisible());
+            const auto emptyProtocols=protocols->snapshot(error);
+            auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");
+            auto *offset=protocols->findChild<QLineEdit*>("f4_protoOffset");
+            auto *preview=protocols->findChild<QLabel*>("kmsPreview");
+            CHECK(kms && offset && preview && kms->count()==5);
+            kms->setCurrentIndex(kms->findData("KMS CAN display"));
+            CHECK(preview->text()=="0x028   0x029   0x02A   0x02B   0x02C   0x02D   0x035");
+            offset->setText("2");
+            CHECK(preview->text()=="0x02A   0x02B   0x02C   0x02D   0x02E   0x02F   0x037");
+            offset->setText("-41");CHECK(protocols->snapshot(error).isEmpty());
+            offset->setText("1995");CHECK(protocols->snapshot(error).isEmpty());
+            offset->setText("-1");
+            auto *vin=protocols->findChild<QLineEdit*>("f4_protoVin");
+            protocols->findChild<QComboBox*>("f4_protoObd")->setCurrentIndex(2);
+            vin->setText("bad");CHECK(protocols->snapshot(error).isEmpty());
+            vin->setText("ABCDEFGHIJKLMNOP1");
+            const auto configDoc=protocols->snapshot(error);
+            CHECK(!configDoc.isEmpty() && protocols->restore(emptyProtocols,error));
+            CHECK(protocols->restore(configDoc,error) && offset->text()=="-1" && vin->text()=="ABCDEFGHIJKLMNOP1");
+            CHECK(protocols->restore(emptyProtocols,error));
             auto *tools=can->child(4);
             CHECK(tools->childCount()==5 && !tools->child(0)->isDisabled());
             indexTree->itemClicked(tools->child(0),0);app.processEvents();
