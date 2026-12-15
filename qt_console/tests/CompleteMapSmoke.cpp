@@ -220,6 +220,16 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(protocols && protocols->isVisible());
             const auto emptyProtocols=protocols->snapshot(error);
             auto *drive=protocols->findChild<QComboBox*>("f4_protoDrive");CHECK(drive);
+            const QStringList driveNames{"BMW DCT (GEN1/GEN2)(500kbit)","CANTCU V1.1 TCU control(base id 0x450)","Dodge 8HP TCU control (500kbit)","External TCU control V1","External TCU control V2","Turbolamik ZF 6HP/8HP TCU control (base id 0x450)","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control, (500kbit)","VW Haldex GEN1 TCU control, (500kbit)","BETA: Mercedes 722.6 / NAG1 (EGS52) (use only if instructed)"};
+            CHECK(drive->count()==10);
+            for(int i=1;i<10;++i)CHECK(drive->itemText(i)==driveNames.at(i-1));
+            for(int i:{4,5}){
+                drive->setCurrentIndex(i);
+                const auto external=protocols->snapshot(error);
+                CHECK(!external.isEmpty() && protocols->restore(emptyProtocols,error));
+                CHECK(protocols->restore(external,error) && drive->currentIndex()==i);
+            }
+            CHECK(protocols->restore(emptyProtocols,error));
             auto *sport=indexTree->topLevelItem(7);
             for(auto name:QStringList{"DSG","Dodge 8HP","DCT"}){
                 int pos=drive->findText(name=="DSG"?"VAG Automatic":name=="DCT"?"BMW DCT":name,Qt::MatchStartsWith);

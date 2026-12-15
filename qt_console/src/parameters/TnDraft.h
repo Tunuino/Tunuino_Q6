@@ -462,7 +462,7 @@ class TnDraft final : public QWidget {
             choice("protoCruise","Use Cruise Buttons|Usar botões do regulador de velocidade|Tempomattasten verwenden",{"false","true"}),
             choice("protoModel","Vehicle Model Integration|Modelo do veículo|Fahrzeugmodell",{"offProtocol","Audi A4 B7 VAG PL47 2006 (MED 9.1)","Audi RS6 C5 VAG PL45 (ME 7.1.1)","Audi S3 1.8T 2003 VAG PQ34 (ME 7.5)","Audi S3 8P VAG PQ35/36 2010 (MED 9.1)","Audi S4 B6 VAG PL46 (ME 7.1.1)","BMW E39 M5 (MSS52)","BMW E46 328i (MS42)","BMW E46 330i (MS43)","BMW E9x (MSS60)","CAN-AM Maverick X3 XRS Turbo RR 2020","Corvette C6 (GM E38 ECM)","Fiat 500 / Abarth","Ford Falcon FG /FG X","Ford Fiesta / Fusion (B256/B226, 2002-2008)","Ford Focus RS/ST 2005 - 2012 (ME 9.0)","Ford Mustang S197 (2005-2009)","Ford Mustang S197 (2011-2014)","Ford Mustang S197 GT500 (2010)","Ford Mustang S550 (2015-2017)","GM Epsilon (Opel Vectra C / Signum, Saab 9-3 SS (2003-))","GM PPEI Opel/Vauxhall Corsa D OPC/VXR (ME 7.6.3)","Honda S2000 AP2 2006-2009 (DBW / VSA)","KTM quickshift","Land Rover Defender (L316) Puma","Lotus Elise/Exige 2007/2009","Lotus Elise/Exige 2010","Lotus Elise/Exige 2017","Mazda BT-50 / Ford Ranger (2006–2011)","Mazda RX8","Mercedes-Benz W203/W209/W211","Nissan 350Z (ECCS 2)","Nissan Patrol TB48 Y61 (ME C23)","Porsche 996 2001 (ME 7.8)","Porsche Boxster 2003 with PSM (ME 7.8)","PSA Peugeot / Citroën (206, 207, 307, C2, C3, C4)","Renault Clio II (X65) phase 2/3, 2001-2012","Skidoo 900R 2022 (Bosch MG1C)","Skidoo 900R 2024 (Bosch MG1C)","Skidoo 900T 2019-2022 (Bosch ME17.8.5)","Suzuki Jimny 2018","Suzuki Swift (ZC32)","Toyota Auris/Corolla E150 (ZR)","Toyota GT86","Volvo C30 (ME9.0)","Volvo ME 7.0.1 (250kbit)","Volvo ME 7.0.1 2005+","VW Golf MK5 R32 MT VAG PL46","VW Passat 3C (R36) VAG PQ36 2008 (MED 9.1)","VW Polo IV (9N3) GTI CUP PQ34 (ME 7.5)"}),
             choice("protoModelBus","CAN Bus (Vehicle Model)|CAN do veículo|Fahrzeug-CAN",{"CAN 1","CAN 2"}),
-            choice("protoDrive","Powertrain Integration|Grupo motopropulsor|Antriebsstrang",{"offProtocol","BMW DCT (GS7D36SG) transmission control","CANTCU","Dodge 8HP","External TCU control","Mercedes 722.6 / NAG1 (EGS52)","Turbolamik control","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control","VW Haldex GEN1"}),
+            choice("protoDrive","Powertrain Integration|Grupo motopropulsor|Antriebsstrang",{"offProtocol","BMW DCT (GS7D36SG) transmission control","CANTCU","Dodge 8HP","External TCU control","External TCU control V2","Turbolamik control","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control","VW Haldex GEN1","Mercedes 722.6 / NAG1 (EGS52)"}),
             choice("protoDriveBus","CAN Bus (Powertrain Integration)|CAN da transmissão|Antriebs-CAN",{"CAN 1","CAN 2"})
         }});
         result.append(Group{"protocolsPeripheral","Peripheral Integration|Periféricos|Peripherie",{
@@ -657,7 +657,20 @@ class TnDraft final : public QWidget {
                 if((proto || key.startsWith("sg")) && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
                 if((proto || key.startsWith("sg")) && v=="false")label=option("offProtocol");
                 if(key.startsWith("sg") && v!="false" && v!="true")label=v;
-                if(key=="protoDrive" && v.startsWith("VAG Automatic"))label+=" (500Kbit)";
+                if(key=="protoDrive"){
+                    static const QMap<QString,QString> labels{
+                        {"BMW DCT (GS7D36SG) transmission control","BMW DCT (GEN1/GEN2)(500kbit)"},
+                        {"CANTCU","CANTCU V1.1 TCU control(base id 0x450)"},
+                        {"Dodge 8HP","Dodge 8HP TCU control (500kbit)"},
+                        {"External TCU control","External TCU control V1"},
+                        {"External TCU control V2","External TCU control V2"},
+                        {"Turbolamik control","Turbolamik ZF 6HP/8HP TCU control (base id 0x450)"},
+                        {"VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control, (500kbit)"},
+                        {"VW Haldex GEN1","VW Haldex GEN1 TCU control, (500kbit)"},
+                        {"Mercedes 722.6 / NAG1 (EGS52)","BETA: Mercedes 722.6 / NAG1 (EGS52) (use only if instructed)"},
+                    };
+                    label=labels.value(v,label);
+                }
                 box->addItem(label,v);
             }
             if(key.startsWith("sg")){
@@ -780,7 +793,8 @@ class TnDraft final : public QWidget {
                         const int width=f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
                         w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
                     }
-                    if(f.key=="protoDrive")w->setFixedWidth(435);
+                    if(f.key=="protoDrive" || f.key=="protoModel")w->setFixedWidth(460);
+                    if(f.key=="protoDrive")static_cast<QComboBox*>(w)->setMaxVisibleItems(10);
                     if(speed)w->setFixedWidth(f.key=="sgSource"?216:f.key=="sgMode"?270:f.options.isEmpty()?100:194);
                     if(f.key.startsWith("sgKph")){
                         auto *wrap=new QWidget;wrap->setObjectName("row_"+f.key);
