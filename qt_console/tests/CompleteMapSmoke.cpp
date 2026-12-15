@@ -211,7 +211,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");
             auto *offset=protocols->findChild<QLineEdit*>("f4_protoOffset");
             auto *preview=protocols->findChild<QLabel*>("kmsPreview");
-            CHECK(kms && offset && preview && kms->count()==5);
+            CHECK(kms && offset && preview && kms->count()==4);
             kms->setCurrentIndex(kms->findData("KMS CAN display"));
             CHECK(preview->text()=="0x028   0x029   0x02A   0x02B   0x02C   0x02D   0x035");
             offset->setText("2");
@@ -220,7 +220,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             offset->setText("1995");CHECK(protocols->snapshot(error).isEmpty());
             offset->setText("-1");
             auto *vin=protocols->findChild<QLineEdit*>("f4_protoVin");
-            protocols->findChild<QComboBox*>("f4_protoObd")->setCurrentIndex(2);
+            protocols->findChild<QComboBox*>("f4_protoObd")->setCurrentIndex(1);
             vin->setText("bad");CHECK(protocols->snapshot(error).isEmpty());
             vin->setText("ABCDEFGHIJKLMNOP1");
             const auto configDoc=protocols->snapshot(error);
@@ -295,6 +295,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(editor);
             auto *tabs=editor->findChild<QTabWidget*>("pdmTabs");
             CHECK(tabs && tabs->currentIndex()==0);
+            CHECK(tabs->currentWidget()->findChildren<QGroupBox*>().size()==3);
+            CHECK(editor->findChild<QComboBox*>("f4_moduleExpansion4")->count()==2);
+            CHECK(editor->findChild<QComboBox*>("f4_pdmBus")->currentText()=="CAN 1");
             const auto empty=editor->snapshot(error);
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
             CHECK(tabs->currentIndex()==2);

@@ -1,6 +1,8 @@
 #pragma once
 #include "../logging/LogData.h"
 #include <QInputDialog>
+#include <QToolButton>
+#include <QToolTip>
 #include <QWidget>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -506,8 +508,18 @@ class TnDraft final : public QWidget {
         QWidget *widget;
         if(!f.options.isEmpty()){
             auto *box=c.choice=new QComboBox;
-            box->addItem(QString::fromUtf8("—"),QString());
-            for(const auto &v:f.options)box->addItem(option(v),v);
+            const bool module=key.startsWith("module") || key.startsWith("legacy") || key=="pdmInstalled" || key=="pdmBus";
+            const bool proto=key.startsWith("proto");
+            if(!module && !proto)box->addItem(QString::fromUtf8("—"),QString());
+            auto choices=f.options;
+            if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
+            for(const auto &v:choices){
+                auto label=option(v);
+                if(key=="pdmInstalled")label=option(v=="true"?"installed":"notInstalled");
+                if(proto && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
+                if(proto && v=="false")label=option("offProtocol");
+                box->addItem(label,v);
+            }
             connect(box,&QComboBox::currentIndexChanged,this,[this]{edited();});
             widget=box;
         }else{
@@ -566,7 +578,20 @@ class TnDraft final : public QWidget {
         form->setLabelAlignment(Qt::AlignLeft);
         form->setVerticalSpacing(4);
         layout->addWidget(panel);
+        const bool modules=g.id=="pdmModules";
+        if(modules){
+            panel->setTitle(tr3("Bus Settings|Barramento|Bus-Einstellungen"));
+            body->setStyleSheet("QGroupBox{border:1px solid #d32b23;border-radius:6px;margin-top:8px;padding:12px 9px 5px;background:#1a1a1b;color:white;}"
+                "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 5px;background:#1a1a1b;} QLabel{background:transparent;color:white;}"
+                "QComboBox{background:#eee;color:#171719;min-height:18px;border:1px solid #87878b;padding:1px 4px;}"
+                "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
+        }
         for(const auto &f:g.fields){
+            if(modules && (f.key=="pdmInstalled" || f.key=="legacyInput")){
+                auto *box=new QGroupBox(f.key=="pdmInstalled"?tr3("CAN Modules|Módulos CAN|CAN-Module"):tr3("Discontinued Module|Módulos descontinuados|Ausgelaufene Module"));
+                form=new QFormLayout(box);
+                form->setVerticalSpacing(4);layout->addWidget(box);
+            }
             const auto title=tr3(f.label)+(f.unit.isEmpty() || f.unit=="ID"?QString():
                 g.id.startsWith("rx") && f.key.endsWith("Timeout")?" (s)":" ("+f.unit+")");
             if(f.cols==1){
@@ -577,8 +602,21 @@ class TnDraft final : public QWidget {
                     row->addWidget(w);row->addWidget(calc);row->addStretch();
                     connect(calc,&QPushButton::clicked,this,[this,w]{calculateWheel(static_cast<QLineEdit*>(w));});
                     form->addRow(title,row);
-                }else if(combined){
-                    auto *label=new QLabel(title);label->setFixedWidth(205);
+                }else if(combined || modules){
+                    auto *label=new QWidget;
+                    label->setFixedWidth(modules?175:205);
+                    auto *row=new QHBoxLayout(label);row->setContentsMargins(0,0,0,0);
+                    row->addWidget(new QLabel(title),1);
+                    auto *help=new QToolButton;help->setText("?");help->setFixedSize(18,19);
+                    help->setStyleSheet("color:#17aeef;background:transparent;border:0;");
+                    QString hint=title+" • "+tr3("Offline project setting|Definição offline do projeto|Offline-Projekteinstellung");
+                    if(f.key=="protoOffset")hint=tr3("Added to every CAN ID. Example: 0x028 + 2 = 0x02A.|Soma-se a cada ID CAN. Exemplo: 0x028 + 2 = 0x02A.|Wird zu jeder CAN-ID addiert. Beispiel: 0x028 + 2 = 0x02A.");
+                    else if(f.key=="protoVin")hint="VIN • 17 • A-Z / 0-9";
+                    else if(f.options.contains("CAN 1"))hint=tr3("Select the CAN channel used by this device or protocol.|Escolha o canal CAN do dispositivo ou protocolo.|CAN-Kanal für Gerät oder Protokoll wählen.");
+                    else if(modules)hint=tr3("Mark as installed only if present on the selected bus.|Marque como instalado se estiver no barramento escolhido.|Nur bei Anschluss an den gewählten Bus aktivieren.");
+                    help->setToolTip(hint);
+                    connect(help,&QToolButton::clicked,help,[help,hint]{QToolTip::showText(help->mapToGlobal(QPoint(0,18)),hint,help);});
+                    row->addWidget(help);
                     w->setFixedWidth(f.options.size()>6 || f.key=="protoShifter"?355:175);
                     form->addRow(label,w);
                 }else form->addRow(title,w);
@@ -945,7 +983,7 @@ public:
             if(delta< -40 || delta>1994)return "CAN ID Offset";
         }
         if(values.value("pdmKeypad").toString()=="Grayhill 15 • CANopen"){
-            if(values["pdmInstalled"].toString()=="false")return "Grayhill 15 / PDM";
+            if(values["pdmInstalled"].toString()!="true")return "Grayhill 15 / PDM";
             if(values["pdmRate"].toString()=="500kbps")return "Grayhill 15 / CAN 1 Mbit/s";
         }
         for(int i=1;i<=15;++i){
@@ -1013,8 +1051,8 @@ public:
         const auto data=controls.toObject();
         static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm","protocols"};
         const auto pdm=data["pdm"].toObject();
-        const auto bus=pdm["pdmBus"].toString();
-        if(pdm["pdmInstalled"].toString()=="true" && !bus.isEmpty()){
+        const auto bus=pdm["pdmBus"].toString("CAN 1");
+        if(pdm["pdmInstalled"].toString()=="true"){
             const auto rate=data["can"].toObject().value(bus=="CAN 1"?"canBaudRate":"can2BaudRate").toString();
             const auto wanted=pdm["pdmKeypad"].toString()=="Grayhill 15 • CANopen"?QString("1Mbps"):pdm["pdmRate"].toString();
             if(!rate.isEmpty() && !wanted.isEmpty() && rate!=wanted)return reject("PDM / "+bus+" / "+wanted);
@@ -1166,7 +1204,8 @@ public:
                 if(it.key().startsWith("rx") && it.key().endsWith("Timeout"))n*=1000.;
                 value=n;
             }else{
-                if(!c.choice->currentIndex())continue;
+                if(!c.choice->currentIndex() && (c.choice->currentData().toString().isEmpty() ||
+                    !c.choice->property("explicitDefault").toBool()))continue;
                 value=c.choice->currentData().toString();
             }
             if(!valid(c.spec,value)){error=invalid(it.key());return {};}
@@ -1193,7 +1232,10 @@ public:
                 const bool seconds=it.key().startsWith("rx") && it.key().endsWith("Timeout");
                 c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble()/(seconds?1000.:1.),'f',seconds?3:c.spec.decimals));
             }
-            else c.choice->setCurrentIndex(v.isUndefined()?0:c.choice->findData(v.toString()));
+            else {
+                c.choice->setProperty("explicitDefault",!v.isUndefined());
+                c.choice->setCurrentIndex(v.isUndefined()?0:c.choice->findData(v.toString()));
+            }
         }
         dirty=false;state->clear();return true;
     }
