@@ -128,8 +128,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
         auto *protocols=window.findChild<QWidget*>("tnDraft_protocols");CHECK(protocols);
         auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");CHECK(kms);
-        kms->setCurrentIndex(kms->findData("KMS CAN display"));
-        protocols->findChild<QLineEdit*>("f4_protoOffset")->setText("2");
+        CHECK(protocols->layout()->count()==1);
         app.processEvents();
         QByteArray shot;QBuffer out(&shot);out.open(QIODevice::WriteOnly);
         if(protocols->grab().scaledToWidth(820,Qt::SmoothTransformation).save(&out,"PNG"))
@@ -218,6 +217,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             indexTree->itemClicked(can->child(2),0);app.processEvents();
             auto *protocols=dynamic_cast<tunuino::TnDraft*>(window.findChild<QWidget*>("tnDraft_protocols"));
             CHECK(protocols && protocols->isVisible());
+            CHECK(protocols->layout()->count()==1);
             const auto emptyProtocols=protocols->snapshot(error);
             auto *drive=protocols->findChild<QComboBox*>("f4_protoDrive");CHECK(drive);
             const QStringList driveNames{"BMW DCT (GEN1/GEN2)(500kbit)","CANTCU V1.1 TCU control(base id 0x450)","Dodge 8HP TCU control (500kbit)","External TCU control V1","External TCU control V2","Turbolamik ZF 6HP/8HP TCU control (base id 0x450)","VAG Automatic pre 2012 (DQ250/DQ500/ZF 5HP) TCU control, (500kbit)","VW Haldex GEN1 TCU control, (500kbit)","BETA: Mercedes 722.6 / NAG1 (EGS52) (use only if instructed)"};
@@ -398,6 +398,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *active=window.findChild<QMdiArea*>()->activeSubWindow();
             CHECK(active);
             auto *draft=dynamic_cast<tunuino::TnDraft*>(active->widget());
+            CHECK(draft && draft->layout()->count()==1);
             CHECK(draft && draft->objectName()=="tnDraft_"+item->data(0,Qt::UserRole+9).toString());
             CHECK(draft->snapshot(error)["values"].toObject().isEmpty());
             if(pair.first==7 && pair.second==2){

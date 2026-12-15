@@ -569,10 +569,10 @@ class TnDraft final : public QWidget {
     QString section;
     int lang;
     QTabWidget *tabs;
-    QLabel *state;
+
     struct Cell {Field spec; QLineEdit *number; QComboBox *choice;};
     QMap<QString,Cell> cells;
-    bool dirty=false;
+
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
@@ -637,7 +637,7 @@ class TnDraft final : public QWidget {
         if(s.contains("Closed Loop"))return tr3("Open + closed loop|Malha aberta e fechada|Steuerung und Regelung");
         return tr3(words.value(s,s));
     }
-    void edited(){dirty=true;state->setText(tr3("Save project • Ctrl+S|Guardar projeto • Ctrl+S|Projekt speichern • Strg+S"));}
+
     QWidget *editor(const Field &f,const QString &key){
         Cell c{f,nullptr,nullptr};
         QWidget *widget;
@@ -677,7 +677,7 @@ class TnDraft final : public QWidget {
                 box->setCurrentIndex(key=="sgSource"?2:0);
                 box->setProperty("initialIndex",box->currentIndex());
             }
-            connect(box,&QComboBox::currentIndexChanged,this,[this]{edited();});
+
             widget=box;
         }else{
             auto *line=c.number=new QLineEdit;
@@ -688,7 +688,7 @@ class TnDraft final : public QWidget {
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
             if(key=="protoVin"){line->setMaxLength(17);line->setToolTip("VIN • 17 • A-Z / 0-9");}
             if(key.startsWith("rx") && key.endsWith("Timeout"))line->setToolTip("0 – 65.535 s");
-            connect(line,&QLineEdit::textChanged,this,[this]{edited();});
+
             widget=line;
         }
         widget->setObjectName("f4_"+key);
@@ -1318,25 +1318,13 @@ public:
     TnDraft(QString id,QString language):section(id),lang(language=="pt"?1:language=="de"?2:0){
         setObjectName("tnDraft_"+id);
         auto *layout=new QVBoxLayout(this);
-        auto *bar=new QHBoxLayout;
-        auto *open=new QPushButton(tr3("Import .tndraft|Importar .tndraft|.tndraft importieren"));
-        auto *save=new QPushButton(tr3("Export .tndraft|Exportar .tndraft|.tndraft exportieren"));
-        state=new QLabel;
-        bar->addWidget(open);bar->addWidget(save);bar->addWidget(state,1);
-        auto *note=new QLabel(tr3("Proteus F4 • Saved with the project (.tnproj). No ECU writes.|Proteus F4 • Guardado no projeto (.tnproj). Sem escrita na ECU.|Proteus F4 • Im Projekt (.tnproj) gespeichert. Kein Schreiben auf die ECU."));
-        if(id=="traction" || id=="slip")note->setText(note->text()+"  "+tr3("Requires two wheel speeds.|Requer duas velocidades de roda.|Zwei Raddrehzahlen erforderlich."));
-        if(id=="power")note->setText(note->text()+"  "+tr3("Speed control requires a fast wheel or driveshaft signal.|O controlo por velocidade requer sinal rápido da roda ou do veio.|Schnelles Rad- oder Wellensignal für Geschwindigkeitsregelung erforderlich."));
-        if(id=="rolling")note->setText(note->text()+"  "+tr3("Requires a momentary switch or internal trigger.|Requer botão de pressão ou sinal interno.|Taster oder internes Signal erforderlich."));
-        note->setStyleSheet("color:#ffc45b;padding:3px;");
-        note->setWordWrap(true);
-        layout->addWidget(note);
         tabs=new QTabWidget;
         if(id=="rx" || id=="tx"){
             tabs->setObjectName("canChannelPages");
             tabs->tabBar()->hide();
             tabs->setStyleSheet("QTabWidget::pane{border:0;}");
         }
-        layout->addWidget(tabs,1);layout->addLayout(bar);
+        layout->addWidget(tabs,1);
         if(id=="protocols" || id=="gear"){
             auto *scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
             auto *body=new QWidget;auto *stack=new QVBoxLayout(body);
@@ -1351,7 +1339,7 @@ public:
                 for(const auto &g:catalog())if(g.id=="gear")addGroup(g,stack);
                 auto *mechanical=stack->itemAt(stack->count()-1)->widget();
                 mechanical->hide();connect(toggle,&QPushButton::toggled,mechanical,&QWidget::setVisible);
-                note->hide();tabs->setStyleSheet("QTabWidget::pane{border:0;background:black;}");
+                tabs->setStyleSheet("QTabWidget::pane{border:0;background:black;}");
             }
             stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,"CAN");tabs->tabBar()->hide();
             body->setStyleSheet("QGroupBox{border:1px solid #d32b23;border-radius:6px;margin-top:8px;padding:12px 9px 5px;background:#1a1a1b;color:white;}"
@@ -1368,12 +1356,11 @@ public:
                 tabs->setStyleSheet(modules?"QTabWidget::pane{border:0;background:black;}":"");
                 layout->setContentsMargins(modules?0:9,modules?0:9,modules?0:9,modules?0:9);
                 layout->setSpacing(modules?0:6);
-                note->setVisible(!modules);open->setVisible(!modules);save->setVisible(!modules);state->setVisible(!modules);
+
             };
             connect(tabs,&QTabWidget::currentChanged,this,updatePage);
             updatePage(0);
-            note->setText(tr3("External PDM • Offline only. Grayhill 15 requires CANopen, 1 Mbit/s on both devices and no direct ECU keypad.|PDM externo • Apenas offline. O Grayhill 15 requer CANopen, 1 Mbit/s nos dois dispositivos e teclado direto da ECU desativado.|Externes PDM • Nur offline. Grayhill 15 benötigt CANopen, 1 Mbit/s auf beiden Geräten und kein direktes ECU-Tastenfeld."));
-            note->setWordWrap(true);
+
         }
         const auto depends=[this](QString key,QString value,QStringList fields){
             auto *source=cells.value(key).choice;
@@ -1412,31 +1399,7 @@ public:
             depends("dualPid","true",{"pidLow","pidHigh","tcHighP","tcHighI","tcHighD"});
             depends("cutLimit","true",{"cutBins","cutMax"});
         }
-        connect(save,&QPushButton::clicked,this,[this,save]{
-            QString error;const auto doc=snapshot(error);
-            if(!error.isEmpty()){state->setText(error);return;}
-            auto path=QFileDialog::getSaveFileName(this,tr3("Export .tndraft|Exportar .tndraft|.tndraft exportieren"),section+".tndraft","Tunuino (*.tndraft)");
-            if(path.isEmpty())return;
-            if(!path.endsWith(".tndraft",Qt::CaseInsensitive)){
-                path+=".tndraft";
-                if(QFileInfo::exists(path) && QMessageBox::question(this,save->text(),path+"?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-            }
-            QSaveFile file(path);const auto bytes=QJsonDocument(doc).toJson();
-            if(!file.open(QIODevice::WriteOnly)||file.write(bytes)!=bytes.size()||!file.commit()){state->setText(file.errorString());return;}
-            dirty=false;state->setText(QFileInfo(path).fileName());
-        });
-        connect(open,&QPushButton::clicked,this,[this]{
-            auto path=QFileDialog::getOpenFileName(this,openTitle(),{},"Tunuino (*.tndraft)");
-            if(path.isEmpty())return;
-            QFile file(path);
-            if(!file.open(QIODevice::ReadOnly)||file.size()>262144){state->setText(invalid(section));return;}
-            if(dirty && QMessageBox::question(this,openTitle(),tr3("Replace unsaved changes?|Substituir alterações por guardar?|Ungespeicherte Änderungen ersetzen?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-            QString error;
-            if(!restore(QJsonDocument::fromJson(file.readAll()).object(),error)){state->setText(error);return;}
-            state->setText(QFileInfo(path).fileName());
-        });
     }
-    QString openTitle()const{return tr3("Import .tndraft|Importar .tndraft|.tndraft importieren");}
     QJsonObject snapshot(QString &error)const{
         error.clear();
         QJsonObject values;
@@ -1491,7 +1454,7 @@ public:
                 c.choice->setCurrentIndex(v.isUndefined()?c.choice->property("initialIndex").toInt():c.choice->findData(v.toString()));
             }
         }
-        dirty=false;state->clear();return true;
+        return true;
     }
 };
 }
