@@ -14,6 +14,7 @@
 #include "calibration/UaefiPinoutWidget.h"
 #include "ui/WriteButtonState.h"
 #include "MainWindow.h"
+#include "CanTools.h"
 #include "parameters/TnDraft.h"
 #include "workspace/DesktopController.h"
 #include "ui/GeneralOptions.h"
@@ -4970,7 +4971,12 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     pdmLink(canRoot,"CAN Modules",0);
     unavailable(canRoot,{"CAN protocols"});
     draftLink(canRoot,"CAN OBD2 input","obd");
-    unavailable(canRoot,{"CAN tools"});
+    auto *canToolsRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Tools"});
+    auto *analyzerEntry=new QTreeWidgetItem(canToolsRoot,QStringList{"CAN Analyzer"});
+    auto *testEntry=new QTreeWidgetItem(canToolsRoot,QStringList{"CAN Test Output"});
+    for(auto *entry:{analyzerEntry,testEntry})entry->setData(0,Qt::UserRole+8,true);
+    auto *canTools=new tunuino::CanTools(consoleWords->code);
+    auto *canToolsWindow=toolWindow(canTools,"CAN Tools • Offline");
     draftLink(canRoot,"CAN inputs","rx");
     draftLink(canRoot,"CAN outputs","tx");
     auto *keypadRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Keypad"});
@@ -5074,6 +5080,10 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
         }
         if(!entry->childCount())home->hide();
         if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
+        if(entry==analyzerEntry || entry==testEntry){
+            canTools->setCurrentIndex(entry==testEntry?1:0);
+            showTool(canToolsWindow);return;
+        }
         const auto draftId=entry->data(0,Qt::UserRole+9).toString();
         if(!draftId.isEmpty()){
             auto &draft=(*drafts)[draftId];
