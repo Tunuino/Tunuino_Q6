@@ -605,8 +605,8 @@ class TnDraft final : public QWidget {
         layout->addWidget(panel);
         if(modules){
             scroll->setFrameShape(QFrame::NoFrame);
-            layout->setContentsMargins(5,1,6,6);layout->setSpacing(6);
-            form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(5);
+            layout->setContentsMargins(5,1,20,6);layout->setSpacing(6);
+            form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(4);
             auto *heading=new QLabel(tr3(g.title));heading->setObjectName("modulesHeading");
             heading->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;background:black;");
             layout->insertWidget(0,heading);
@@ -621,7 +621,7 @@ class TnDraft final : public QWidget {
             if(modules && (f.key=="pdmInstalled" || f.key=="legacyInput")){
                 auto *box=new ModuleFrame(f.key=="pdmInstalled"?tr3("Tunuino modules|Módulos Tunuino|Tunuino-Module"):tr3("Discontinued Module|Módulos descontinuados|Ausgelaufene Module"));
                 form=new QFormLayout(box);
-                form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(5);form->setVerticalSpacing(5);layout->addWidget(box);
+                form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(4);form->setVerticalSpacing(5);layout->addWidget(box);
             }
             const auto title=tr3(f.label)+(f.unit.isEmpty() || f.unit=="ID"?QString():
                 g.id.startsWith("rx") && f.key.endsWith("Timeout")?" (s)":" ("+f.unit+")");

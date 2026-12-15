@@ -312,15 +312,15 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *keypads=editor->findChild<QComboBox*>("f4_moduleKeypad");
             auto *etb=editor->findChild<QComboBox*>("f4_legacyE-Throttle");
             CHECK(keypads && etb && keypads->count()==3 && etb->count()==3);
+            const auto empty=editor->snapshot(error);
             keypads->setCurrentIndex(2);etb->setCurrentIndex(2);
             const auto accessoryDoc=editor->snapshot(error);
             CHECK(accessoryDoc["values"].toObject()["moduleKeypad"].toString()=="twoKeypads");
             keypads->setCurrentIndex(0);etb->setCurrentIndex(0);
             CHECK(editor->restore(accessoryDoc,error) && keypads->currentIndex()==2 && etb->currentIndex()==2);
-            keypads->setCurrentIndex(0);etb->setCurrentIndex(0);
+            CHECK(editor->restore(empty,error) && editor->snapshot(error)==empty);
             CHECK(editor->findChild<QComboBox*>("f4_moduleExpansion4")->count()==2);
             CHECK(editor->findChild<QComboBox*>("f4_pdmBus")->currentText()=="CAN 1");
-            const auto empty=editor->snapshot(error);
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
             CHECK(tabs->currentIndex()==2 && !tabs->tabBar()->isHidden());
             indexTree->itemClicked(pdm->child(3),0);app.processEvents();
