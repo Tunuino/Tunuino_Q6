@@ -324,9 +324,11 @@ class TnDraft final : public QWidget {
                               <<choice(p+"UseTimeout","Use timeout|Usar tempo limite|Zeitüberwachung",{"false","true"})
                               <<number(p+"Timeout","Timeout|Tempo limite|Zeitüberschreitung",65535,"ms")
                               <<number(p+"Interval","Request interval|Intervalo entre pedidos|Abfrageintervall",65535,"ms",1)
+                              <<choice(p+"Filter","Match|Filtro|Filter",{"false","equal","different"})
+                              <<choice(p+"Width","Match width|Largura do filtro|Filterbreite",{"8 bit","16 bit"})
                               <<number(p+"MatchByte","Match byte|Byte de comparação|Vergleichsbyte",7)
-                              <<number(p+"Mask","Mask|Máscara|Maske",255,"ID")
-                              <<number(p+"Match","Match value|Valor de comparação|Vergleichswert",255,"ID");
+                              <<number(p+"Mask","Mask|Máscara|Maske",65535,"ID")
+                              <<number(p+"Match","Match value|Valor de comparação|Vergleichswert",65535,"ID");
                     }else fields<<choice(p+"Rate","Send rate|Frequência de envio|Senderate",{"1 Hz","5 Hz","10 Hz","20 Hz","50 Hz","100 Hz","200 Hz","onChange"});
                     if(kind=="tx")fields<<choice(p+"Count","Values per message|Valores por mensagem|Werte pro Nachricht",{"1","2","3","4","5","6","7","8"});
                     for(int j=1;j<=(kind=="rx"?1:8);++j){
@@ -358,6 +360,8 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"equal","Must match|Tem de coincidir|Muss übereinstimmen"},
+            {"different","Must not match|Não pode coincidir|Darf nicht übereinstimmen"},
             {"onChange","On change|Ao mudar|Bei Änderung"},
             {"rpmLock","RPM lock|Manter rotação|Drehzahl halten"},
             {"speedLock","Speed lock|Manter velocidade|Geschwindigkeit halten"},
@@ -520,10 +524,57 @@ class TnDraft final : public QWidget {
             auto *timeout=cells.value(g.id+"UseTimeout").choice;
             auto *idLabel=qobject_cast<QLabel*>(form->labelForField(cells.value(g.id+"Id").number));
             auto *pidLabel=qobject_cast<QLabel*>(form->labelForField(cells.value(g.id+"Pid").number));
-            auto refresh=[this,mode,timeout,form,idLabel,pidLabel,id=g.id]{
+            auto *filter=cells.value(g.id+"Filter").choice;
+            auto *sample=new QLineEdit(panel);
+            sample->setObjectName("sample_"+g.id);
+            sample->setPlaceholderText("01 02 A0 FF");
+            sample->setMaxLength(23);
+            sample->setMaximumWidth(215);
+            auto *verdict=new QLabel(panel);
+            verdict->setObjectName("result_"+g.id);
+            form->addRow(tr3("Test frame (hex)|Mensagem de teste (hex)|Testdaten (hex)"),sample);
+            form->addRow(tr3("Filter result|Resultado do filtro|Filterergebnis"),verdict);
+            auto preview=[this,sample,verdict,filter,id=g.id]{
+                verdict->setText("—");
+                const auto op=filter->currentData().toString();
+                if(op!="equal" && op!="different")return;
+                const auto hex=sample->text().simplified().remove(' ').toLatin1();
+                const auto frame=QByteArray::fromHex(hex);
+                if(hex.isEmpty() || frame.size()>8 || frame.toHex()!=hex.toLower())return;
+                auto read=[this,id](QString key){
+                    const auto input=cells.value(id+key).number->text().trimmed();
+                    bool ok=false;
+                    int n=input.toInt(&ok,input.startsWith("0x",Qt::CaseInsensitive)?16:10);
+                    return ok?n:-1;
+                };
+                const int start=read("MatchByte"), expected=read("Match");
+                const bool wide=cells.value(id+"Width").choice->currentIndex()==2;
+                const int full=wide?65535:255;
+                int mask=cells.value(id+"Mask").number->text().trimmed().isEmpty()?0:read("Mask");
+                if(start<0 || start+int(wide)>=frame.size() || expected<0 || expected>full || mask<0 || mask>full)return;
+                if(!mask)mask=full;
+                int value=quint8(frame.at(start));
+                if(wide){
+                    const auto order=cells.value(id+"Endian").choice->currentData().toString();
+                    if(order.isEmpty())return;
+                    const int next=quint8(frame.at(start+1));
+                    value=order=="Big endian"?(value<<8)|next:(next<<8)|value;
+                }
+                const bool match=(value&mask)==(expected&mask);
+                verdict->setText(match==(op=="equal")?tr3("Accepted|Aceite|Akzeptiert"):tr3("Rejected|Rejeitada|Abgelehnt"));
+            };
+            connect(sample,&QLineEdit::textChanged,panel,preview);
+            for(const QString &key:QStringList{"MatchByte","Mask","Match"})
+                connect(cells.value(g.id+key).number,&QLineEdit::textChanged,panel,preview);
+            for(const QString &key:QStringList{"Width","Endian","Filter"})
+                connect(cells.value(g.id+key).choice,&QComboBox::currentIndexChanged,panel,preview);
+            auto refresh=[this,mode,timeout,filter,sample,verdict,form,idLabel,pidLabel,id=g.id]{
                 const QString selected=mode->currentData().toString();
                 const bool obd=selected.startsWith("OBD2");
                 const bool disabled=selected=="false";
+                const bool testing=!disabled && filter->currentIndex()>1;
+                form->setRowVisible(sample,testing);
+                form->setRowVisible(verdict,testing);
                 if(idLabel)idLabel->setText(obd?tr3("ECU response ID|ID de resposta da ECU|ECU-Antwort-ID"):"CAN ID");
                 if(pidLabel)pidLabel->setText(selected=="OBD2 22"?tr3("Extended PID|PID estendido|Erweiterte PID"):"PID");
                 for(auto it=cells.cbegin();it!=cells.cend();++it){
@@ -532,6 +583,8 @@ class TnDraft final : public QWidget {
                     if(key=="Mode")continue;
                     bool visible=!disabled;
                     if(key=="Pid" || key=="Interval")visible=visible && (obd || selected.isEmpty());
+                    if(key=="Width" || key=="MatchByte" || key=="Mask" || key=="Match")
+                        visible=visible && filter->currentData().toString()!="false";
                     if(key=="Timeout")visible=visible && timeout->currentData().toString()!="false";
                     const Cell &cell=it.value();
                     QWidget *field=cell.number?static_cast<QWidget*>(cell.number):cell.choice;
@@ -540,6 +593,7 @@ class TnDraft final : public QWidget {
             };
             connect(mode,&QComboBox::currentIndexChanged,panel,refresh);
             connect(timeout,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(filter,&QComboBox::currentIndexChanged,panel,refresh);
             refresh();
         }
         if(g.id.startsWith("tx")){
@@ -727,6 +781,11 @@ public:
                 if(values[p+"Format"].toString()=="11 bit" &&
                    (values[p+"Id"].toDouble()>2047 || values[p+"Response"].toDouble()>2047))return p+" ID";
                 if(values[p+"Mode"].toString()=="OBD2 01" && values[p+"Pid"].toDouble()>255)return p+" PID";
+                if(kind=="rx" && values[p+"Filter"].toString()!="false" && values[p+"Mode"].toString()!="false"){
+                    const bool wide=values[p+"Width"].toString()=="16 bit";
+                    if(wide && values[p+"MatchByte"].toDouble()>6)return p+"MatchByte";
+                    if(!wide && (values[p+"Mask"].toDouble()>255 || values[p+"Match"].toDouble()>255))return p+"Mask / Match";
+                }
                 unsigned used=0;
                 const int count=values[p+"Count"].toString().toInt();
                 for(int j=1;j<=(kind=="tx"?8:1);++j){

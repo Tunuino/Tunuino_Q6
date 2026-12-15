@@ -295,6 +295,29 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                     CHECK(rxDoc["values"].toObject()["rx1Timeout"].toInt()==1250);
                     CHECK(draft->restore(blank,error) && draft->restore(rxDoc,error));
                     CHECK(timer->text()=="1.250" && !pid->isHidden());
+                    auto *filter=draft->findChild<QComboBox*>("f4_rx1Filter");
+                    auto *frame=draft->findChild<QLineEdit*>("sample_rx1");
+                    auto *result=draft->findChild<QLabel*>("result_rx1");
+                    CHECK(filter && frame && result);
+                    mode->setCurrentIndex(2);
+                    filter->setCurrentIndex(2);
+                    auto *offset=draft->findChild<QLineEdit*>("f4_rx1MatchByte");
+                    offset->setText("0");
+                    draft->findChild<QLineEdit*>("f4_rx1Match")->setText("0xAB");
+                    draft->findChild<QLineEdit*>("f4_rx1Mask")->setText("0xF0");
+                    frame->setText("A1 01");
+                    CHECK(result->text()=="Accepted");
+                    filter->setCurrentIndex(3);
+                    CHECK(result->text()=="Rejected");
+                    draft->findChild<QComboBox*>("f4_rx1Width")->setCurrentIndex(2);
+                    draft->findChild<QComboBox*>("f4_rx1Endian")->setCurrentIndex(2);
+                    CHECK(result->text()=="Accepted");
+                    offset->setText("7");CHECK(draft->snapshot(error).isEmpty());
+                    offset->setText("0");
+                    const auto filtered=draft->snapshot(error);
+                    CHECK(error.isEmpty() && !filtered.isEmpty());
+                    filter->setCurrentIndex(1);CHECK(frame->isHidden());
+                    CHECK(draft->restore(filtered,error) && !frame->isHidden());
                     CHECK(draft->restore(blank,error));
                 }
                 if(pair.second==6){
