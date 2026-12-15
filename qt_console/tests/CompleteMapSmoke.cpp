@@ -1,3 +1,5 @@
+#include <QBuffer>
+#include "../src/CanTools.h"
 #include <QSpinBox>
 #include <QPainter>
 #include <QListWidget>
@@ -182,18 +184,37 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             indexTree->itemClicked(tools->child(0),0);app.processEvents();
             auto *panel=window.findChild<QTabWidget*>("offlineCanTools");
             CHECK(panel && panel->isVisible() && panel->currentIndex()==0);
-            auto *input=panel->findChild<QPlainTextEdit*>("canDumpText");
+            auto *analyzer=dynamic_cast<tunuino::CanTools*>(panel);
             auto *frames=panel->findChild<QTableWidget*>("canFrames");
-            auto *read=panel->findChild<QPushButton*>("canAnalyze");
-            CHECK(input && frames && read);
-            input->setPlainText("(12.345) can0 123#01FF\ncan0 123#AABB\ncan1 18FF0001#42");
-            read->click();
-            CHECK(frames->rowCount()==2 && frames->item(0,6)->text()=="2");
-            CHECK(frames->item(0,5)->text()=="AA BB" && frames->item(1,0)->text()=="CAN 2");
-            input->setPlainText("can0 324#FF\ncan0 800#01");
-            read->click();CHECK(frames->rowCount()==2);
-            auto *search=panel->findChild<QLineEdit*>("canSearchId");
-            search->setText("123");CHECK(frames->isRowHidden(1) && !frames->isRowHidden(0));
+            auto *mode=panel->findChild<QComboBox*>("canCaptureMode");
+            CHECK(analyzer && frames && frames->columnCount()==15 && mode && mode->count()==4 && mode->currentIndex()==0);
+            if(qEnvironmentVariableIsSet("GITHUB_ACTIONS")){
+                QByteArray preview;QBuffer buffer(&preview);buffer.open(QIODevice::WriteOnly);
+                if(panel->grab().scaledToWidth(820,Qt::SmoothTransformation).save(&buffer,"PNG"))
+                    for(int offset=0;offset<preview.size();offset+=3000)
+                        std::cout<<"CAN_PREVIEW "<<preview.mid(offset,3000).toBase64().constData()<<std::endl;
+            }
+            CHECK(analyzer->importFrames("(12.345) can0 123#01FF\n(12.445) can0 123#AABB\nTX can1 18FF0001#42"));
+            CHECK(frames->rowCount()==2 && frames->item(0,3)->text()=="2");
+            CHECK(frames->item(0,6)->text()=="AA" && frames->item(0,14)->text()=="0.1000");
+            CHECK(frames->item(1,1)->text()=="Out" && frames->item(1,0)->text()=="CAN 2");
+            CHECK(!analyzer->importFrames("can0 324#FF\ncan0 800#01") && frames->rowCount()==2);
+            const auto pathCan=temp.filePath("capture.skv");
+            CHECK(analyzer->saveFrames(pathCan));
+            QFile savedCan(pathCan);CHECK(savedCan.open(QIODevice::ReadOnly));
+            auto contents=savedCan.readAll();
+            CHECK(contents.count('\n')==4 && contents.contains("01;FF") && contents.contains("AA;BB"));
+            panel->findChild<QComboBox*>("canByteDisplay")->setCurrentIndex(1);
+            panel->findChild<QComboBox*>("canIdDisplay")->setCurrentIndex(1);
+            CHECK(frames->item(0,2)->text()=="291" && frames->item(0,6)->text()=="170");
+            frames->selectRow(0);
+            panel->findChild<QAction*>("canFilterSelected")->trigger();
+            CHECK(frames->rowCount()==1);
+            panel->findChild<QPushButton*>("canClearFilter")->click();
+            CHECK(frames->rowCount()==2);
+            panel->findChild<QPushButton*>("canReset")->click();
+            mode->setCurrentIndex(2);
+            CHECK(analyzer->importFrames("can0 123#FF\nTX can0 222#AB") && frames->rowCount()==1 && frames->item(0,1)->text()=="Out");
             indexTree->itemClicked(tools->child(1),0);app.processEvents();
             CHECK(panel->currentIndex()==1);
             for(int i=1;i<=4;++i){
