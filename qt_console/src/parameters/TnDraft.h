@@ -10,6 +10,7 @@
 #include <QTableWidget>
 #include <QHeaderView>
 #include <QTabWidget>
+#include <QTabBar>
 #include <QScrollArea>
 #include <QVBoxLayout>
 #include <QFormLayout>
@@ -338,7 +339,7 @@ class TnDraft final : public QWidget {
         }
         result.append(routes);
         for(const QString &kind:QStringList{"obd","rx","tx"}){
-            const int count=kind=="obd"?1:kind=="rx"?8:4;
+            const int count=kind=="obd"?1:kind=="rx"?36:10;
             for(int i=1;i<=count;++i){
                 const QString p=kind+QString::number(i);
                 Group g{p,kind=="obd"?QString("OBD2"):QString("CAN %1 %2").arg(kind.toUpper()).arg(i),{}};
@@ -633,7 +634,7 @@ class TnDraft final : public QWidget {
                 if(idLabel)idLabel->setText(obd?tr3("ECU response ID|ID de resposta da ECU|ECU-Antwort-ID"):"CAN ID");
                 if(pidLabel)pidLabel->setText(selected=="OBD2 22"?tr3("Extended PID|PID estendido|Erweiterte PID"):"PID");
                 for(auto it=cells.cbegin();it!=cells.cend();++it){
-                    if(!it.key().startsWith(id))continue;
+                    if(!it.key().startsWith(id) || it.key().at(id.size()).isDigit())continue;
                     const QString key=it.key().mid(id.size());
                     if(key=="Mode")continue;
                     bool visible=!disabled;
@@ -726,6 +727,10 @@ class TnDraft final : public QWidget {
         }
         layout->addStretch();
         scroll->setWidget(body);
+        if(g.id.startsWith("rx") || g.id.startsWith("tx")){
+            const auto num=g.id.mid(2);
+            panel->setTitle((g.id.startsWith("rx")?tr3("CAN input value |Entrada CAN |CAN-Eingang "):tr3("CAN Output |Saída CAN |CAN-Ausgang "))+num);
+        }
         tabs->addTab(scroll,tr3(g.title));
     }
     static bool valid(const Field &spec,const QJsonValue &v){
@@ -849,7 +854,7 @@ public:
             if(mode=="false" || (steps && values[route+"State"].toInt(-1)>=steps))return source;
         }
         for(const QString &kind:QStringList{"obd","rx","tx"}){
-            for(int i=1;i<=(kind=="obd"?1:kind=="rx"?8:4);++i){
+            for(int i=1;i<=(kind=="obd"?1:kind=="rx"?36:10);++i){
                 const QString p=kind+QString::number(i);
                 if(values[p+"Format"].toString()=="11 bit" &&
                    (values[p+"Id"].toDouble()>2047 || values[p+"Response"].toDouble()>2047))return p+" ID";
@@ -950,6 +955,11 @@ public:
         note->setWordWrap(true);
         layout->addWidget(note);
         tabs=new QTabWidget;
+        if(id=="rx" || id=="tx"){
+            tabs->setObjectName("canChannelPages");
+            tabs->tabBar()->hide();
+            tabs->setStyleSheet("QTabWidget::pane{border:0;}");
+        }
         layout->addWidget(tabs,1);layout->addLayout(bar);
         for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
         if(id=="pdm"){

@@ -462,13 +462,13 @@ struct ConsoleWords {
         {"Distance counters",{QString::fromUtf8(u8"Contadores de dist\u00e2ncia"),QString::fromUtf8(u8"Streckenz\u00e4hler")}},
         {"Traction control",{QString::fromUtf8(u8"Controlo de tra\u00e7\u00e3o"),QString::fromUtf8(u8"Traktionskontrolle")}},
         {"Target slip",{QString::fromUtf8(u8"Deslizamento alvo"),QString::fromUtf8(u8"Sollschlupf")}},
-        {"CAN Bus settings",{QString::fromUtf8(u8"Defini\u00e7\u00f5es CAN"),QString::fromUtf8(u8"CAN-Einstellungen")}},
+        {"CAN Bus Settings",{QString::fromUtf8(u8"Defini\u00e7\u00f5es CAN"),QString::fromUtf8(u8"CAN-Einstellungen")}},
         {"CAN modules",{QString::fromUtf8(u8"M\u00f3dulos CAN"),QString::fromUtf8(u8"CAN-Module")}},
-        {"CAN protocols",{QString::fromUtf8(u8"Protocolos CAN"),QString::fromUtf8(u8"CAN-Protokolle")}},
+        {"CAN Protocols",{QString::fromUtf8(u8"Protocolos CAN"),QString::fromUtf8(u8"CAN-Protokolle")}},
         {"CAN OBD2 input",{QString::fromUtf8(u8"Entrada OBD2 CAN"),QString::fromUtf8(u8"CAN-OBD2-Eingang")}},
         {"CAN tools",{QString::fromUtf8(u8"Ferramentas CAN"),QString::fromUtf8(u8"CAN-Werkzeuge")}},
-        {"CAN inputs",{QString::fromUtf8(u8"Entradas CAN"),QString::fromUtf8(u8"CAN-Eing\u00e4nge")}},
-        {"CAN outputs",{QString::fromUtf8(u8"Sa\u00eddas CAN"),QString::fromUtf8(u8"CAN-Ausg\u00e4nge")}},
+        {"CAN Inputs",{QString::fromUtf8(u8"Entradas CAN"),QString::fromUtf8(u8"CAN-Eing\u00e4nge")}},
+        {"CAN Outputs",{QString::fromUtf8(u8"Sa\u00eddas CAN"),QString::fromUtf8(u8"CAN-Ausg\u00e4nge")}},
         {"ECU Tuning",{QString::fromUtf8(u8"Ajuste ECU"),QString::fromUtf8(u8"ECU-Tuning")}},
         {"Start",{QString::fromUtf8(u8"In\u00edcio"),QString::fromUtf8(u8"Start")}},
         {"Configuration",{QString::fromUtf8(u8"Configura\u00e7\u00e3o"),QString::fromUtf8(u8"Konfiguration")}},
@@ -4963,25 +4963,32 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     draftLink(speedRoot,"Traction control","traction");
     draftLink(speedRoot,"Target slip","slip");
     auto *canRoot=section("CAN Bus");
-    draftLink(canRoot,"CAN Bus settings","can");
+    draftLink(canRoot,"CAN Bus Settings","can");
     const auto pdmLink=[=](QTreeWidgetItem *root,QString title,int page){
         draftLink(root,title,"pdm");
         root->child(root->childCount()-1)->setData(0,Qt::UserRole+10,page);
     };
     pdmLink(canRoot,"CAN Modules",0);
-    unavailable(canRoot,{"CAN protocols"});
+    unavailable(canRoot,{"CAN Protocols"});
     draftLink(canRoot,"CAN OBD2 input","obd");
     auto *canToolsRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Tools"});
     auto *analyzerEntry=new QTreeWidgetItem(canToolsRoot,QStringList{"CAN Analyzer"});
-    auto *testEntry=new QTreeWidgetItem(canToolsRoot,QStringList{"CAN Test Output"});
-    for(auto *entry:{analyzerEntry,testEntry})entry->setData(0,Qt::UserRole+8,true);
+    analyzerEntry->setData(0,Qt::UserRole+8,true);
+    for(int i=1;i<=4;++i){
+        auto *test=new QTreeWidgetItem(canToolsRoot,QStringList{QString("CAN Test Output %1").arg(i)});
+        test->setData(0,Qt::UserRole+8,true);
+    }
     auto *canTools=new tunuino::CanTools(consoleWords->code);
     auto *canToolsWindow=toolWindow(canTools,"CAN Tools • Offline");
-    draftLink(canRoot,"CAN inputs","rx");
-    draftLink(canRoot,"CAN outputs","tx");
-    auto *keypadRoot=new QTreeWidgetItem(canRoot,QStringList{"CAN Keypad"});
-    pdmLink(keypadRoot,"Keypad settings",2);
-    pdmLink(keypadRoot,"Button settings",3);
+    const auto canGroup=[=](QString title,QString label,QString sectionId,int count){
+        auto *root=new QTreeWidgetItem(canRoot,QStringList{title});
+        for(int i=0;i<count;++i){
+            draftLink(root,label+" "+QString::number(i+1),sectionId);
+            root->child(i)->setData(0,Qt::UserRole+10,i);
+        }
+    };
+    canGroup("CAN Inputs","CAN input value","rx",36);
+    canGroup("CAN Outputs","CAN Output","tx",10);
     auto *advancedRoot=section("Advanced");
     for(auto *source:{vvtCategory,etbCategory}){
         auto *sub=new QTreeWidgetItem(advancedRoot,QStringList{source->text(0)});
@@ -5080,8 +5087,8 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
         }
         if(!entry->childCount())home->hide();
         if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
-        if(entry==analyzerEntry || entry==testEntry){
-            canTools->setCurrentIndex(entry==testEntry?1:0);
+        if(entry->parent()==canToolsRoot){
+            canTools->setCurrentIndex(canToolsRoot->indexOfChild(entry));
             showTool(canToolsWindow);return;
         }
         const auto draftId=entry->data(0,Qt::UserRole+9).toString();
@@ -5091,6 +5098,11 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
                 auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
                 editor->loadProject(*storedControls);
                 draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
+            }
+            if(draftId=="rx" || draftId=="tx"){
+                draft->setWindowTitle(entry->text(0));
+                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
+                    editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
             }
             if(draftId=="pdm"){
                 draft->setWindowTitle("PDM • Offline");

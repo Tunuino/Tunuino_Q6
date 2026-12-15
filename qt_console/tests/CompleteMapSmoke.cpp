@@ -1,3 +1,4 @@
+#include <QSpinBox>
 #include <QPainter>
 #include <QListWidget>
 #include <QLineEdit>
@@ -169,7 +170,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(3)->child(0)->data(0,Qt::UserRole).toString()=="page/0");
     CHECK(indexTree->topLevelItem(7)->childCount()==5);
     CHECK(indexTree->topLevelItem(8)->childCount()>=7);
-    CHECK(indexTree->topLevelItem(9)->childCount()==8 && !indexTree->topLevelItem(9)->isDisabled());
+    CHECK(indexTree->topLevelItem(9)->childCount()==7 && !indexTree->topLevelItem(9)->isDisabled());
     CHECK(!indexTree->topLevelItem(9)->child(0)->isDisabled());
     CHECK(!indexTree->topLevelItem(9)->child(1)->isDisabled());
     {
@@ -177,7 +178,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         {
             auto *can=indexTree->topLevelItem(9);
             auto *tools=can->child(4);
-            CHECK(tools->childCount()==2 && !tools->child(0)->isDisabled());
+            CHECK(tools->childCount()==5 && !tools->child(0)->isDisabled());
             indexTree->itemClicked(tools->child(0),0);app.processEvents();
             auto *panel=window.findChild<QTabWidget*>("offlineCanTools");
             CHECK(panel && panel->isVisible() && panel->currentIndex()==0);
@@ -195,11 +196,25 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             search->setText("123");CHECK(frames->isRowHidden(1) && !frames->isRowHidden(0));
             indexTree->itemClicked(tools->child(1),0);app.processEvents();
             CHECK(panel->currentIndex()==1);
-            auto *testId=panel->findChild<QLineEdit*>("canTestId");
-            auto *simulate=panel->findChild<QPushButton*>("canSimulate");
-            testId->setText("2048");simulate->click();CHECK(frames->rowCount()==2);
-            testId->setText("0x123");simulate->click();
-            CHECK(panel->currentIndex()==0 && frames->rowCount()==3 && frames->item(2,1)->text()=="TX");
+            for(int i=1;i<=4;++i){
+                CHECK(tools->child(i)->text(0)==QString("CAN Test Output %1").arg(i));
+                indexTree->itemClicked(tools->child(i),0);app.processEvents();
+                CHECK(panel->currentIndex()==i);
+                auto *page=panel->currentWidget();
+                auto *testId=page->findChild<QLineEdit*>("canTestId");
+                auto *byte=page->findChild<QLineEdit*>("canD7");
+                CHECK(testId && testId->text()=="0x1" && byte && byte->text()=="0x0");
+                CHECK(page->findChild<QComboBox*>("canRate")->count()==8);
+                CHECK(!page->findChild<QPushButton*>("canSend")->isEnabled());
+                testId->setText("2048");CHECK(testId->property("invalid").toBool());
+                page->findChild<QComboBox*>("canIdType")->setCurrentIndex(1);
+                CHECK(testId->text()=="0x800" && !testId->property("invalid").toBool());
+                byte->setText("256");CHECK(byte->property("invalid").toBool());
+                byte->setText(QString::number(10+i));byte->editingFinished();
+                page->findChild<QSpinBox*>("canLength")->setValue(7);CHECK(!byte->isEnabled());
+            }
+            CHECK(panel->widget(1)->findChild<QLineEdit*>("canD7")->text()=="0xB");
+            CHECK(can->child(5)->childCount()==36 && can->child(6)->childCount()==10);
             auto *pdm=indexTree->topLevelItem(15);
             CHECK(pdm->text(0)=="PDM" && pdm->childCount()==4);
             indexTree->itemClicked(can->child(1),0);app.processEvents();
@@ -208,7 +223,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *tabs=editor->findChild<QTabWidget*>("pdmTabs");
             CHECK(tabs && tabs->currentIndex()==0);
             const auto empty=editor->snapshot(error);
-            indexTree->itemClicked(can->child(7)->child(0),0);app.processEvents();
+            indexTree->itemClicked(pdm->child(1),0);app.processEvents();
             CHECK(tabs->currentIndex()==2);
             indexTree->itemClicked(pdm->child(3),0);app.processEvents();
             CHECK(tabs->currentIndex()==4);
@@ -231,6 +246,21 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0},{9,3},{9,5},{9,6}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
+            if(pair.first==9 && pair.second>=5){
+                auto *last=item->child(item->childCount()-1);
+                indexTree->itemClicked(last,0);app.processEvents();
+                auto *current=window.findChild<QMdiArea*>()->activeSubWindow();
+                CHECK(current);
+                auto *pages=current->widget()->findChild<QTabWidget*>("canChannelPages");
+                CHECK(pages && pages->currentIndex()==item->childCount()-1);
+                auto *lastId=pages->currentWidget()->findChild<QLineEdit*>(pair.second==5?"f4_rx36Id":"f4_tx10Id");
+                CHECK(lastId);lastId->setText("2048");
+                pages->currentWidget()->findChild<QComboBox*>(pair.second==5?"f4_rx36Format":"f4_tx10Format")->setCurrentIndex(1);
+                CHECK(dynamic_cast<tunuino::TnDraft*>(current->widget())->snapshot(error).isEmpty());
+                lastId->clear();
+                pages->currentWidget()->findChild<QComboBox*>(pair.second==5?"f4_rx36Format":"f4_tx10Format")->setCurrentIndex(0);
+                item=item->child(0);
+            }
             CHECK(item && !item->isDisabled());
             indexTree->itemClicked(item,0);app.processEvents();
             auto *active=window.findChild<QMdiArea*>()->activeSubWindow();
