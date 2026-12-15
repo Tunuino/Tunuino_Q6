@@ -95,10 +95,12 @@ class CanTools final : public QTabWidget {
         row<<seconds(f.period);
         return row;
     }
+    bool externalMode()const{return mode->currentData().toString()=="bsdLin";}
     void redraw(){
         table->setSortingEnabled(false);
         table->setRowCount(0);
         for(const auto &f:latest){
+            if(externalMode())break;
             if(excluded.contains(f.id))continue;
             const int r=table->rowCount();
             table->insertRow(r);
@@ -123,6 +125,7 @@ class CanTools final : public QTabWidget {
     }
 public:
     bool importFrames(const QString &text){
+        if(externalMode())return false;
         static const QRegularExpression pattern(R"(^(?:\(([0-9]+(?:\.[0-9]+)?)\)\s+)?(?:(RX|TX)\s+)?can([01])\s+([0-9A-Fa-f]{3}|[0-9A-Fa-f]{8})#((?:[0-9A-Fa-f]{2}){0,8})$)");
         QList<Frame> pending;
         int line=0;
@@ -158,6 +161,7 @@ public:
         return true;
     }
     bool saveFrames(const QString &path)const{
+        if(externalMode())return false;
         QSaveFile file(path);
         if(!file.open(QIODevice::WriteOnly))return false;
         auto write=[&](const QStringList &row){
@@ -196,9 +200,13 @@ public:
         connect(help,&QToolButton::clicked,this,[help]{QToolTip::showText(help->mapToGlobal(QPoint(0,20)),help->toolTip(),help);});
         top->addWidget(help);
         mode=new QComboBox;mode->setObjectName("canCaptureMode");
-        mode->addItems({word("Disabled","Desativado","Deaktiviert"),word("Incoming only","Só entrada","Nur Eingang"),
-            word("Outgoing only","Só saída","Nur Ausgang"),word("Incoming + outgoing","Entrada + saída","Eingang + Ausgang")});
-        mode->setMinimumWidth(170);top->addWidget(mode);
+        mode->addItems({word("Disabled","Desativado","Deaktiviert"),
+            word("Enabled, CAN incoming data only","Ativado, só receção CAN","Aktiviert, nur CAN-Empfang"),
+            word("Enabled, CAN outgoing data only","Ativado, só transmissão CAN","Aktiviert, nur CAN-Versand"),
+            word("Enabled, CAN incoming+outgoing data","Ativado, receção e transmissão CAN","Aktiviert, CAN-Empfang und -Versand")});
+        mode->addItem(word("Enabled, BSD/LIN","Ativado, BSD/LIN","Aktiviert, BSD/LIN"),"bsdLin");
+        mode->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        top->addWidget(mode);
         status=new QLabel;status->setWordWrap(true);
         const auto offline=word("Offline • No live capture. Ctrl+V to paste CAN data.","Offline • Sem captura em direto. Cole dados CAN com Ctrl+V.","Offline • Keine Live-Aufnahme. CAN-Daten mit Strg+V einfügen.");
         status->setText(offline);top->addWidget(status,1);
@@ -241,12 +249,26 @@ public:
         connect(bytes,&QComboBox::currentIndexChanged,this,[header,this]{
             header->setMinimumSectionSize(bytes->currentIndex()==2?78:36);
         });
-        connect(mode,&QComboBox::currentIndexChanged,this,[=]{status->setText(offline);});
+
         connect(reset,&QPushButton::clicked,this,[=]{history.clear();latest.clear();redraw();status->setText(offline);});
         connect(clear,&QPushButton::clicked,this,[this]{excluded.clear();redraw();});
         connect(save,&QPushButton::clicked,this,[=]{
             const auto path=QFileDialog::getSaveFileName(this,save->text(),"CAN.skv","SKV (*.skv)");
             if(!path.isEmpty() && !saveFrames(path))QMessageBox::warning(this,title,word("Save failed","Erro ao guardar","Speichern fehlgeschlagen"));
+        });
+        const auto external=word("Offline • Proteus F4 requires an external BSD/LIN module and compatible firmware.",
+            "Offline • A Proteus F4 requer um módulo BSD/LIN externo e firmware compatível.",
+            "Offline • Proteus F4 benötigt ein externes BSD/LIN-Modul und passende Firmware.");
+        status->setObjectName("canModeStatus");
+        const auto canHint=hint->text(),canHelp=help->toolTip();
+        connect(mode,&QComboBox::currentIndexChanged,this,[=]{
+            const bool can=!externalMode();
+            status->setText(can?offline:external);
+            help->setToolTip(can?canHelp:external);
+            hint->setText(can?canHint:QString("BSD/LIN"));
+            reset->setEnabled(can);save->setEnabled(can);clear->setEnabled(can);
+            table->setContextMenuPolicy(can?Qt::CustomContextMenu:Qt::NoContextMenu);
+            redraw();
         });
         auto paste=[this]{importFrames(QApplication::clipboard()->text());};
         auto *shortcut=new QShortcut(QKeySequence::Paste,view);

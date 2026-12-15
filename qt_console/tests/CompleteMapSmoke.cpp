@@ -197,7 +197,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *analyzer=dynamic_cast<tunuino::CanTools*>(panel);
             auto *frames=panel->findChild<QTableWidget*>("canFrames");
             auto *mode=panel->findChild<QComboBox*>("canCaptureMode");
-            CHECK(analyzer && frames && frames->columnCount()==15 && mode && mode->count()==4 && mode->currentIndex()==0);
+            CHECK(analyzer && frames && frames->columnCount()==15 && mode && mode->count()==5 && mode->currentIndex()==0);
 
             CHECK(analyzer->importFrames("(12.345) can0 123#01FF\n(12.445) can0 123#AABB\nTX can1 18FF0001#42"));
             CHECK(frames->rowCount()==2 && frames->item(0,3)->text()=="2");
@@ -217,6 +217,15 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(frames->rowCount()==1);
             panel->findChild<QPushButton*>("canClearFilter")->click();
             CHECK(frames->rowCount()==2);
+            CHECK(mode->itemText(4)=="Enabled, BSD/LIN");
+            mode->setCurrentIndex(4);
+            CHECK(frames->rowCount()==0 && !analyzer->importFrames("can0 101#AA"));
+            CHECK(!panel->findChild<QPushButton*>("canReset")->isEnabled());
+            CHECK(!panel->findChild<QPushButton*>("canSave")->isEnabled());
+            CHECK(panel->findChild<QLabel*>("canModeStatus")->text().contains("BSD/LIN"));
+            CHECK(!analyzer->saveFrames(temp.filePath("bsd.skv")));
+            mode->setCurrentIndex(3);
+            CHECK(frames->rowCount()==2 && panel->findChild<QPushButton*>("canSave")->isEnabled());
             panel->findChild<QPushButton*>("canReset")->click();
             mode->setCurrentIndex(2);
             CHECK(analyzer->importFrames("can0 123#FF\nTX can0 222#AB") && frames->rowCount()==1 && frames->item(0,1)->text()=="Out");
