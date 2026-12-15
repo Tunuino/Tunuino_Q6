@@ -18,6 +18,8 @@
 #include <QFormLayout>
 #include <QPushButton>
 #include <QGroupBox>
+#include <QPainter>
+#include <QPainterPath>
 #include <QLabel>
 #include <QMessageBox>
 #include <QFileDialog>
@@ -30,6 +32,23 @@
 
 namespace tunuino {
 // Native project controls. Section files exchange settings independently of the board.
+class ModuleFrame final : public QGroupBox {
+public:
+    using QGroupBox::QGroupBox;
+    void paintEvent(QPaintEvent *)override{
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
+        const int edge=fontMetrics().horizontalAdvance(title())+26;
+        const int w=width()-1,h=height()-1;
+        QPainterPath border;
+        border.moveTo(1,8);border.quadTo(1,1,8,1);border.lineTo(edge-6,1);
+        border.quadTo(edge,1,edge,9);border.quadTo(edge,17,edge+7,17);
+        border.lineTo(w-6,17);border.quadTo(w,17,w,23);
+        border.lineTo(w,h-6);border.quadTo(w,h,w-6,h);
+        border.lineTo(7,h);border.quadTo(1,h,1,h-6);border.closeSubpath();
+        p.setPen(QPen(QColor("#c5231c"),1));p.setBrush(QColor("#1a1a1a"));p.drawPath(border);
+        p.setPen(Qt::white);p.drawText(QRect(11,0,edge-12,18),Qt::AlignVCenter|Qt::AlignLeft,title());
+    }
+};
 class TnDraft final : public QWidget {
     struct Field {
         QString key, label, unit;
@@ -341,17 +360,19 @@ class TnDraft final : public QWidget {
             choice("protoShifterBus","CAN Bus (Shifter)|CAN do seletor|Wählhebel-CAN",{"CAN 1","CAN 2"})
         }});
         result.append(Group{"pdmModules","CAN Modules|Módulos CAN|CAN-Module",{
-            choice("pdmBus","Module CAN bus|Barramento dos módulos|Modulbus",{"CAN 1","CAN 2"}),
-            choice("pdmInstalled","External PDM|PDM externo|Externes PDM",{"false","true"}),
-            choice("moduleKeypad","Keypad|Teclado|Tastenfeld",{"notInstalled","installed"}),
+            choice("pdmBus","Module CAN Bus|Barramento dos módulos|Modulbus",{"CAN 1","CAN 2"}),
+            choice("pdmInstalled","PDM20|PDM20|PDM20",{"false","true"}),
+            choice("moduleKeypad","Keypad|Teclado|Tastenfeld",{"notInstalled","installed","twoKeypads"}),
             choice("moduleWbo","WBO Modules|Módulos WBO|WBO-Module",{"notInstalled","installed"})
         }});
         for(int i=1;i<=4;++i)
-            result.last().fields<<choice("modulePwm"+QString::number(i),QString("PWM module %1|Módulo PWM %1|PWM-Modul %1").arg(i),{"notInstalled","installed"});
+            result.last().fields<<choice("modulePwm"+QString::number(i),i==1?QString("PWM module|Módulo PWM|PWM-Modul"):QString("PWM module id=%1|Módulo PWM id=%1|PWM-Modul id=%1").arg(i),{"notInstalled","installed"});
         for(int i=1;i<=4;++i)
             result.last().fields<<choice("moduleExpansion"+QString::number(i),QString("Expansion module %1|Módulo de expansão %1|Erweiterungsmodul %1").arg(i),{"notInstalled","installed"});
-        for(auto type:QStringList{"Input","8 Output","E-Throttle"})
-            result.last().fields<<choice("legacy"+QString(type).remove(' '),type+" module (legacy)",{"notInstalled","installed"});
+        result.last().fields
+            <<choice("legacyInput","Input module|Módulo de entradas|Eingangsmodul",{"notInstalled","installed"})
+            <<choice("legacy8Output","8 Output Module|Módulo de 8 saídas|8-Kanal-Ausgangsmodul",{"notInstalled","installed"})
+            <<choice("legacyE-Throttle","E-Throttle module|Módulo E-Throttle|E-Throttle-Modul",{"notInstalled","installed","alternateAddress"});
         result.append(Group{"pdmSettings","PDM settings|Definições do PDM|PDM-Einstellungen",{
             choice("pdmRate","PDM CAN bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
             choice("pdmSupply","5 V output|Saída de 5 V|5-V-Ausgang",{"alwaysOnPdm","ecuOnPdm"}),
@@ -515,6 +536,9 @@ class TnDraft final : public QWidget {
             if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
             for(const auto &v:choices){
                 auto label=option(v);
+                if(key=="moduleKeypad" && v=="installed")label=tr3("Installed (1 keypad)|Instalado (1 teclado)|Installiert (1 Tastenfeld)");
+                if(v=="twoKeypads")label=tr3("Installed (2 keypads)|Instalados (2 teclados)|Installiert (2 Tastenfelder)");
+                if(v=="alternateAddress")label=tr3("Installed (alternative address)|Instalado (endereço alternativo)|Installiert (alternative Adresse)");
                 if(key=="pdmInstalled")label=option(v=="true"?"installed":"notInstalled");
                 if(proto && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
                 if(proto && v=="false")label=option("offProtocol");
@@ -573,24 +597,31 @@ class TnDraft final : public QWidget {
         auto *body=new QWidget;
         auto *layout=new QVBoxLayout(body);
         layout->setContentsMargins(6,5,6,6);
-        auto *panel=new QGroupBox(tr3(g.title));
+        const bool modules=g.id=="pdmModules";
+        QGroupBox *panel=modules?new ModuleFrame(tr3(g.title)):new QGroupBox(tr3(g.title));
         auto *form=new QFormLayout(panel);
         form->setLabelAlignment(Qt::AlignLeft);
         form->setVerticalSpacing(4);
         layout->addWidget(panel);
-        const bool modules=g.id=="pdmModules";
         if(modules){
+            scroll->setFrameShape(QFrame::NoFrame);
+            layout->setContentsMargins(5,1,6,6);layout->setSpacing(6);
+            form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(5);
+            auto *heading=new QLabel(tr3(g.title));heading->setObjectName("modulesHeading");
+            heading->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;background:black;");
+            layout->insertWidget(0,heading);
+            body->setObjectName("moduleBody");
             panel->setTitle(tr3("Bus Settings|Barramento|Bus-Einstellungen"));
-            body->setStyleSheet("QGroupBox{border:1px solid #d32b23;border-radius:6px;margin-top:8px;padding:12px 9px 5px;background:#1a1a1b;color:white;}"
-                "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 5px;background:#1a1a1b;} QLabel{background:transparent;color:white;}"
-                "QComboBox{background:#eee;color:#171719;min-height:18px;border:1px solid #87878b;padding:1px 4px;}"
+            body->setStyleSheet("#moduleBody{background:black;} QGroupBox{border:0;margin:0;padding:0;background:transparent;}"
+                "QWidget{font:9pt 'Segoe UI';background:transparent;color:white;}"
+                "QComboBox{background:#eee;color:#171719;min-height:17px;border:1px solid #87878b;border-radius:2px;padding:0 3px;}"
                 "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
         }
         for(const auto &f:g.fields){
             if(modules && (f.key=="pdmInstalled" || f.key=="legacyInput")){
-                auto *box=new QGroupBox(f.key=="pdmInstalled"?tr3("CAN Modules|Módulos CAN|CAN-Module"):tr3("Discontinued Module|Módulos descontinuados|Ausgelaufene Module"));
+                auto *box=new ModuleFrame(f.key=="pdmInstalled"?tr3("Tunuino modules|Módulos Tunuino|Tunuino-Module"):tr3("Discontinued Module|Módulos descontinuados|Ausgelaufene Module"));
                 form=new QFormLayout(box);
-                form->setVerticalSpacing(4);layout->addWidget(box);
+                form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(5);form->setVerticalSpacing(5);layout->addWidget(box);
             }
             const auto title=tr3(f.label)+(f.unit.isEmpty() || f.unit=="ID"?QString():
                 g.id.startsWith("rx") && f.key.endsWith("Timeout")?" (s)":" ("+f.unit+")");
@@ -604,7 +635,7 @@ class TnDraft final : public QWidget {
                     form->addRow(title,row);
                 }else if(combined || modules){
                     auto *label=new QWidget;
-                    label->setFixedWidth(modules?175:205);
+                    label->setFixedWidth(modules?169:205);
                     auto *row=new QHBoxLayout(label);row->setContentsMargins(0,0,0,0);
                     row->addWidget(new QLabel(title),1);
                     auto *help=new QToolButton;help->setText("?");help->setFixedSize(18,19);
@@ -618,6 +649,10 @@ class TnDraft final : public QWidget {
                     connect(help,&QToolButton::clicked,help,[help,hint]{QToolTip::showText(help->mapToGlobal(QPoint(0,18)),hint,help);});
                     row->addWidget(help);
                     w->setFixedWidth(f.options.size()>6 || f.key=="protoShifter"?355:175);
+                    if(modules){
+                        const int width=f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
+                        w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
+                    }
                     form->addRow(label,w);
                 }else form->addRow(title,w);
             }else{
@@ -1118,6 +1153,16 @@ public:
         }else for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
         if(id=="pdm"){
             tabs->setObjectName("pdmTabs");
+            auto updatePage=[=](int index){
+                const bool modules=index==0;
+                tabs->tabBar()->setVisible(!modules);
+                tabs->setStyleSheet(modules?"QTabWidget::pane{border:0;background:black;}":"");
+                layout->setContentsMargins(modules?0:9,modules?0:9,modules?0:9,modules?0:9);
+                layout->setSpacing(modules?0:6);
+                note->setVisible(!modules);open->setVisible(!modules);save->setVisible(!modules);state->setVisible(!modules);
+            };
+            connect(tabs,&QTabWidget::currentChanged,this,updatePage);
+            updatePage(0);
             note->setText(tr3("External PDM • Offline only. Grayhill 15 requires CANopen, 1 Mbit/s on both devices and no direct ECU keypad.|PDM externo • Apenas offline. O Grayhill 15 requer CANopen, 1 Mbit/s nos dois dispositivos e teclado direto da ECU desativado.|Externes PDM • Nur offline. Grayhill 15 benötigt CANopen, 1 Mbit/s auf beiden Geräten und kein direktes ECU-Tastenfeld."));
             note->setWordWrap(true);
         }

@@ -114,6 +114,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             for(auto *node=*it;node;node=node->parent())path.prepend(node->text(0));
             std::cout<<"CONSOLE_MENU "<<((*it)->isDisabled()?"-":"+")<<path.join(" > ").toUtf8().constData()<<std::endl;
         }
+        tree->itemClicked(tree->topLevelItem(9)->child(1),0);app.processEvents();
+        auto *modules=window.findChild<QWidget*>("tnDraft_pdm");CHECK(modules);
+        {
+            auto *area=window.findChild<QMdiArea*>();
+            auto *active=area->activeSubWindow();CHECK(active);
+            window.resize(1440,1000);app.processEvents();
+            QByteArray png;QBuffer output(&png);output.open(QIODevice::WriteOnly);
+            if(modules->grab().save(&output,"PNG"))
+                for(int i=0;i<png.size();i+=3000)std::cout<<"MODULES_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
+            window.resize(1100,680);app.processEvents();
+        }
         tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
         auto *protocols=window.findChild<QWidget*>("tnDraft_protocols");CHECK(protocols);
         auto *kms=protocols->findChild<QComboBox*>("f4_protoOutput");CHECK(kms);
@@ -296,11 +307,22 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *tabs=editor->findChild<QTabWidget*>("pdmTabs");
             CHECK(tabs && tabs->currentIndex()==0);
             CHECK(tabs->currentWidget()->findChildren<QGroupBox*>().size()==3);
+            CHECK(tabs->tabBar()->isHidden() && editor->findChild<QLabel*>("modulesHeading")->isVisible());
+            for(auto *button:editor->findChildren<QPushButton*>())CHECK(!button->isVisible());
+            auto *keypads=editor->findChild<QComboBox*>("f4_moduleKeypad");
+            auto *etb=editor->findChild<QComboBox*>("f4_legacyE-Throttle");
+            CHECK(keypads && etb && keypads->count()==3 && etb->count()==3);
+            keypads->setCurrentIndex(2);etb->setCurrentIndex(2);
+            const auto accessoryDoc=editor->snapshot(error);
+            CHECK(accessoryDoc["values"].toObject()["moduleKeypad"].toString()=="twoKeypads");
+            keypads->setCurrentIndex(0);etb->setCurrentIndex(0);
+            CHECK(editor->restore(accessoryDoc,error) && keypads->currentIndex()==2 && etb->currentIndex()==2);
+            keypads->setCurrentIndex(0);etb->setCurrentIndex(0);
             CHECK(editor->findChild<QComboBox*>("f4_moduleExpansion4")->count()==2);
             CHECK(editor->findChild<QComboBox*>("f4_pdmBus")->currentText()=="CAN 1");
             const auto empty=editor->snapshot(error);
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
-            CHECK(tabs->currentIndex()==2);
+            CHECK(tabs->currentIndex()==2 && !tabs->tabBar()->isHidden());
             indexTree->itemClicked(pdm->child(3),0);app.processEvents();
             CHECK(tabs->currentIndex()==4);
             QJsonObject settings{{"pdmInstalled","true"},{"pdmBus","CAN 2"},{"pdmRate","1Mbps"},
