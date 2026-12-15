@@ -107,6 +107,16 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         comparison.fill(Qt::black);
         {QPainter draw(&comparison);draw.drawPixmap(0,0,startShot);draw.drawPixmap(0,startShot.height(),pinsShot);}
         CHECK(comparison.save(qEnvironmentVariable("TUNUINO_LAYOUT_PREVIEW")));
+        auto *tree=window.findChild<QTreeWidget*>("TuningIndex");
+        tree->itemClicked(tree->topLevelItem(9)->child(4)->child(0),0);
+        app.processEvents();
+        auto *panel=window.findChild<QTabWidget*>("offlineCanTools");
+            if(qEnvironmentVariableIsSet("GITHUB_ACTIONS")){
+                QByteArray preview;QBuffer buffer(&preview);buffer.open(QIODevice::WriteOnly);
+                if(panel->grab().scaledToWidth(820,Qt::SmoothTransformation).save(&buffer,"PNG"))
+                    for(int offset=0;offset<preview.size();offset+=3000)
+                        std::cout<<"CAN_PREVIEW "<<preview.mid(offset,3000).toBase64().constData()<<std::endl;
+            }
         std::_Exit(0);
     }
     auto *project=dynamic_cast<tunuino::MapProject*>(window.findChild<QObject*>("mapProject"));CHECK(project);
@@ -188,12 +198,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *frames=panel->findChild<QTableWidget*>("canFrames");
             auto *mode=panel->findChild<QComboBox*>("canCaptureMode");
             CHECK(analyzer && frames && frames->columnCount()==15 && mode && mode->count()==4 && mode->currentIndex()==0);
-            if(qEnvironmentVariableIsSet("GITHUB_ACTIONS")){
-                QByteArray preview;QBuffer buffer(&preview);buffer.open(QIODevice::WriteOnly);
-                if(panel->grab().scaledToWidth(820,Qt::SmoothTransformation).save(&buffer,"PNG"))
-                    for(int offset=0;offset<preview.size();offset+=3000)
-                        std::cout<<"CAN_PREVIEW "<<preview.mid(offset,3000).toBase64().constData()<<std::endl;
-            }
+
             CHECK(analyzer->importFrames("(12.345) can0 123#01FF\n(12.445) can0 123#AABB\nTX can1 18FF0001#42"));
             CHECK(frames->rowCount()==2 && frames->item(0,3)->text()=="2");
             CHECK(frames->item(0,6)->text()=="AA" && frames->item(0,14)->text()=="0.1000");

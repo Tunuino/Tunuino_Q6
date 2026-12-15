@@ -243,7 +243,7 @@ public:
         });
         connect(mode,&QComboBox::currentIndexChanged,this,[=]{status->setText(offline);});
         connect(reset,&QPushButton::clicked,this,[=]{history.clear();latest.clear();redraw();status->setText(offline);});
-        connect(this,[clear]{clear->click();}ed,this,[this]{excluded.clear();redraw();});
+        connect(clear,&QPushButton::clicked,this,[this]{excluded.clear();redraw();});
         connect(save,&QPushButton::clicked,this,[=]{
             const auto path=QFileDialog::getSaveFileName(this,save->text(),"CAN.skv","SKV (*.skv)");
             if(!path.isEmpty() && !saveFrames(path))QMessageBox::warning(this,title,word("Save failed","Erro ao guardar","Speichern fehlgeschlagen"));
@@ -258,7 +258,7 @@ public:
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table,&QWidget::customContextMenuRequested,this,[=](QPoint point){
             QMenu menu(table);
-            menu.addAction(word("Clear all filters","Limpar todos os filtros","Alle Filter löschen")+QString(" (%1 IDs)").arg(excluded.size()),clear,&QPushButton::click);
+            menu.addAction(word("Clear all filters","Limpar todos os filtros","Alle Filter löschen")+QString(" (%1 IDs)").arg(excluded.size()),this,[clear]{clear->click();});
             hideIds->setEnabled(!table->selectionModel()->selectedRows().isEmpty());
             menu.addAction(hideIds);
             auto *list=menu.addMenu(word("Filtered IDs","IDs filtrados","Gefilterte IDs"));
