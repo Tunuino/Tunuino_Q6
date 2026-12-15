@@ -177,7 +177,7 @@ class TnDraft final : public QWidget {
             {"gearRatio10","Gear 10|10.ª mudança|Gang 10","",0,30,2,0.01,1,1,{}},
         }},
         {"wheel","Wheel setup|Configuração das rodas|Radeinstellungen",{
-            {"wheelSetup","Active setup|Configuração ativa|Aktiver Satz","",0,0,0,0,1,1,{"1","2"}},
+            {"wheelSetup","Active setup|Configuração ativa|Aktiver Satz","",0,0,0,0,1,1,{"1","2","Selected by digital input"}},
             {"front1","1 • Front circumference|1 • Perímetro dianteiro|1 • Abrollumfang vorne","mm",1,10000,1,0,1,1,{}},
             {"rear1","1 • Rear circumference|1 • Perímetro traseiro|1 • Abrollumfang hinten","mm",1,10000,1,0,1,1,{}},
             {"front2","2 • Front circumference|2 • Perímetro dianteiro|2 • Abrollumfang vorne","mm",1,10000,1,0,1,1,{}},
@@ -185,6 +185,9 @@ class TnDraft final : public QWidget {
         }},
         {"wheelSensors","Sensor setup|Configuração dos sensores|Sensoreinstellungen",{
             {"drivenAxle","Driven wheels|Rodas motrizes|Antriebsräder","",0,0,0,0,1,1,{"Rear","Front"}},
+            {"sgDriven","Driven wheel sensors|Sensores das rodas motrizes|Sensoren Antriebsräder","",0,0,0,0,1,1,{"Single","Dual","Driveshaft/transmission"}},
+            {"sgUndriven","Undriven wheel sensors|Sensores das rodas livres|Sensoren Freilaufräder","",0,0,0,0,1,1,{"Single","Dual average","Dual fastest"}},
+            {"sgShaft","Input shaft RPM source|Origem das RPM de entrada|Eingangsdrehzahl","",0,0,0,0,1,1,{"Sensor","Calculated from shaft RPM","Calculated from VSS and gear"}},
             {"vssGearRatio","VSS ratio|Relação VSS|VSS-Übersetzung","",0,60,3,0.001,1,1,{}},
             {"vssToothCount","Teeth per revolution|Dentes por volta|Zähne pro Umdrehung","",1,100,0,1,1,1,{}},
             {"useVssAsSecondWheelSpeed","VSS as second speed|VSS como segunda velocidade|VSS als zweite Geschwindigkeit","",0,0,0,0,1,1,{"false","true"}},
@@ -325,6 +328,31 @@ class TnDraft final : public QWidget {
         auto number=[](QString key,QString label,double high,QString unit="",double low=0,int decimals=0){
             return Field{key,label,unit,low,high,decimals,0,1,1,{}};
         };
+        result.append(Group{"gearSpeed","Speed sensor|Sensor de velocidade|Geschwindigkeitssensor",{
+            choice("sgSource","Speed source|Fonte de velocidade|Geschwindigkeitsquelle",{"CAN-bus (OEM protocol)","CAN-bus (powertrain control)","Driven wheel speed","GPS Speed","MDash (use with caution)","Undriven wheel speed","VSS (single speed sensor, old system)"})
+        }});
+        Group gears{"gearCalculation","Gear calculation|Cálculo da mudança|Gangberechnung",{
+            choice("sgMode","Gear calculation|Cálculo da mudança|Gangberechnung",{"Manual transmission","Automatic transmission (ECU controlled)","Shiftcounter/clutch","RPM Drop","Analog gear position sensor","CAN protocol OEM"}),
+            choice("sgRPM","Transmission RPM source|Origem das RPM da caixa|Getriebedrehzahlquelle",{"Engine RPM","Transmission input RPM sensor"}),
+            choice("sgReset","Counter reset source|Reposição do contador|Zähler zurücksetzen",{"Clutch","Digital input"}),
+            number("sgClutch","Clutch time|Tempo de embraiagem|Kupplungszeit",60000,"ms"),
+            number("sgRelease","Clutch release to first delay|Atraso até à primeira|Verzögerung erster Gang",60000,"ms"),
+            choice("sgPattern","Gear positions|Posições|Gangpositionen",{"R+N+4","R+N+5","R+N+6"}),
+            choice("sgBetween","Between gears|Entre mudanças|Zwischen Gängen",{"Indicate neutral","Keep previous gear"}),
+            number("sgCount","Gear count|N.º de mudanças|Ganganzahl",10,"",1)
+        }};
+        for(int i=1;i<=10;++i)gears.fields.append(number("sgKph"+QString::number(i),QString("Gear %1 ratio|Relação %1|Gang %1 Übersetzung").arg(i),999.9,"",0,1));
+        result.append(gears);
+        result.append(Group{"gearDelay","Delayed gear counter|Contador com atraso|Verzögerter Gangzähler",{
+            choice("sgDelay","Delayed Gear Counter Value|Contador com atraso|Verzögerter Gangwert",{"false","true"}),
+            number("sgUp","Upshift delay|Atraso ao subir|Hochschaltverzögerung",60000,"ms"),
+            number("sgDown","Downshift delay|Atraso ao reduzir|Rückschaltverzögerung",60000,"ms")
+        }});
+        result.append(Group{"gearProp","Propeller Calculations|Cálculos da hélice|Propellerberechnung",{
+            choice("sgProp","Propeller Calculations|Cálculos da hélice|Propellerberechnung",{"false","true"}),
+            number("sgReduction","Gear ratio|Relação|Übersetzung",100,"",0.001,3),
+            number("sgPitch","Propeller pitch|Passo da hélice|Propellersteigung",200,"in",0.1,1)
+        }});
         result.append(Group{"protocols","Generic CAN|CAN genérico|Allgemeines CAN",{
             choice("protoOutput","Output Protocol|Protocolo de saída CAN|CAN-Ausgabeprotokoll",{"offProtocol","Default 1.2","Default 1.3","KMS CAN display"}),
             choice("protoBus","CAN Bus (Output Protocol)|CAN de saída|CAN-Ausgang",{"CAN 1","CAN 2"}),
@@ -531,7 +559,7 @@ class TnDraft final : public QWidget {
             auto *box=c.choice=new QComboBox;
             const bool module=key.startsWith("module") || key.startsWith("legacy") || key=="pdmInstalled" || key=="pdmBus";
             const bool proto=key.startsWith("proto");
-            if(!module && !proto)box->addItem(QString::fromUtf8("—"),QString());
+            if(!module && !proto && !key.startsWith("sg"))box->addItem(QString::fromUtf8("—"),QString());
             auto choices=f.options;
             if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
             for(const auto &v:choices){
@@ -540,15 +568,22 @@ class TnDraft final : public QWidget {
                 if(v=="twoKeypads")label=tr3("Installed (2 keypads)|Instalados (2 teclados)|Installiert (2 Tastenfelder)");
                 if(v=="alternateAddress")label=tr3("Installed (alternative address)|Instalado (endereço alternativo)|Installiert (alternative Adresse)");
                 if(key=="pdmInstalled")label=option(v=="true"?"installed":"notInstalled");
-                if(proto && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
-                if(proto && v=="false")label=option("offProtocol");
+                if((proto || key.startsWith("sg")) && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
+                if((proto || key.startsWith("sg")) && v=="false")label=option("offProtocol");
+                if(key.startsWith("sg") && v!="false" && v!="true")label=v;
                 box->addItem(label,v);
+            }
+            if(key.startsWith("sg")){
+                box->setCurrentIndex(key=="sgSource"?2:0);
+                box->setProperty("initialIndex",box->currentIndex());
             }
             connect(box,&QComboBox::currentIndexChanged,this,[this]{edited();});
             widget=box;
         }else{
             auto *line=c.number=new QLineEdit;
             line->setPlaceholderText(QString::fromUtf8("—"));
+            if(key=="sgCount")line->setPlaceholderText("6");
+            if(key.startsWith("sgKph"))line->setPlaceholderText("0.0");
             line->setMaxLength(20);
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
             if(key=="protoVin"){line->setMaxLength(17);line->setToolTip("VIN • 17 • A-Z / 0-9");}
@@ -598,11 +633,16 @@ class TnDraft final : public QWidget {
         auto *layout=new QVBoxLayout(body);
         layout->setContentsMargins(6,5,6,6);
         const bool modules=g.id=="pdmModules";
-        QGroupBox *panel=modules?new ModuleFrame(tr3(g.title)):new QGroupBox(tr3(g.title));
+        const bool speed=g.id.startsWith("gear");
+        QGroupBox *panel=(modules || speed)?new ModuleFrame(tr3(g.title)):new QGroupBox(tr3(g.title));
         auto *form=new QFormLayout(panel);
         form->setLabelAlignment(Qt::AlignLeft);
         form->setVerticalSpacing(4);
         layout->addWidget(panel);
+        if(speed){
+            panel->setStyleSheet("QGroupBox{border:0;margin:0;padding:0;background:transparent;}");
+            form->setContentsMargins(11,24,11,9);form->setHorizontalSpacing(5);
+        }
         if(modules){
             scroll->setFrameShape(QFrame::NoFrame);
             layout->setContentsMargins(5,1,20,6);layout->setSpacing(6);
@@ -635,7 +675,7 @@ class TnDraft final : public QWidget {
                     form->addRow(title,row);
                 }else if(combined || modules){
                     auto *label=new QWidget;
-                    label->setFixedWidth(modules?169:205);
+                    label->setFixedWidth(modules || speed?169:205);
                     auto *row=new QHBoxLayout(label);row->setContentsMargins(0,0,0,0);
                     row->addWidget(new QLabel(title),1);
                     auto *help=new QToolButton;help->setText("?");help->setFixedSize(18,19);
@@ -653,7 +693,27 @@ class TnDraft final : public QWidget {
                         const int width=f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
                         w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
                     }
-                    form->addRow(label,w);
+                    if(speed)w->setFixedWidth(f.key=="sgSource"?216:f.key=="sgMode"?270:f.options.isEmpty()?100:194);
+                    if(f.key.startsWith("sgKph")){
+                        auto *wrap=new QWidget;wrap->setObjectName("row_"+f.key);
+                        auto *bar=new QHBoxLayout(wrap);bar->setContentsMargins(0,0,0,0);bar->setSpacing(15);
+                        auto *cal=new QPushButton(tr3("Calibrate (any rpm)|Calibrar (qualquer rpm)|Kalibrieren (beliebige Drehzahl)"));
+                        bar->addWidget(w);bar->addWidget(cal);bar->addWidget(new QLabel("km/h / 1000rpm"));bar->addStretch();
+                        connect(cal,&QPushButton::clicked,this,[this,w,title]{
+                            bool ok=false;
+                            double v=QInputDialog::getDouble(this,title,tr3("Measured speed (km/h)|Velocidade medida (km/h)|Gemessene Geschwindigkeit (km/h)"),0,0.01,999.99,2,&ok);
+                            if(!ok)return;
+                            int rpm=QInputDialog::getInt(this,title,cells.value("sgRPM").choice->currentText(),1000,1,100000,1,&ok);
+                            if(!ok)return;
+                            double ratio=qRound(v*10000/rpm)/10.;
+                            if(ratio<=0 || ratio>999.9){
+                                QMessageBox::warning(this,title,tr3("Ratio outside range|Relação fora do intervalo|Übersetzung außerhalb des Bereichs"));
+                                return;
+                            }
+                            static_cast<QLineEdit*>(w)->setText(QString::number(ratio,'f',1));
+                        });
+                        form->addRow(label,wrap);
+                    }else form->addRow(label,w);
                 }else form->addRow(title,w);
             }else{
                 auto *table=new QTableWidget(f.rows,f.cols);
@@ -894,6 +954,29 @@ class TnDraft final : public QWidget {
         if(g.id.startsWith("rx") || g.id.startsWith("tx")){
             const auto num=g.id.mid(2);
             panel->setTitle((g.id.startsWith("rx")?tr3("CAN input value |Entrada CAN |CAN-Eingang "):tr3("CAN Output |Saída CAN |CAN-Ausgang "))+num);
+        }
+        if(g.id=="gearCalculation"){
+            auto *mode=cells.value("sgMode").choice;
+            auto *count=cells.value("sgCount").number;
+            auto refresh=[this,mode,count,panel,form]{
+                int m=mode->currentIndex();
+                form->setRowVisible(cells.value("sgRPM").choice,m<=1);
+                form->setRowVisible(cells.value("sgReset").choice,m==2);
+                for(auto key:{"sgClutch","sgRelease"})form->setRowVisible(cells.value(key).number,m==2);
+                for(auto key:{"sgPattern","sgBetween"})form->setRowVisible(cells.value(key).choice,m==4);
+                form->setRowVisible(count,m<4);
+                int n=count->text().isEmpty()?6:count->text().toInt();
+                for(int i=1;i<=10;++i)form->setRowVisible(panel->findChild<QWidget*>("row_sgKph"+QString::number(i)),m<=1 && i<=n);
+            };
+            connect(mode,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(count,&QLineEdit::textChanged,panel,refresh);refresh();
+        }
+        if(g.id=="gearDelay" || g.id=="gearProp"){
+            auto *toggle=cells.value(g.fields.first().key).choice;
+            auto *a=cells.value(g.fields.at(1).key).number;
+            auto *b=cells.value(g.fields.at(2).key).number;
+            auto refresh=[=]{form->setRowVisible(a,toggle->currentIndex()==1);form->setRowVisible(b,toggle->currentIndex()==1);};
+            connect(toggle,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
         if(combined){
             combined->addWidget(panel);
@@ -1137,20 +1220,29 @@ public:
             tabs->setStyleSheet("QTabWidget::pane{border:0;}");
         }
         layout->addWidget(tabs,1);layout->addLayout(bar);
-        if(id=="protocols"){
+        if(id=="protocols" || id=="gear"){
             auto *scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
             auto *body=new QWidget;auto *stack=new QVBoxLayout(body);
             stack->setContentsMargins(5,2,6,6);stack->setSpacing(6);
-            auto *heading=new QLabel(tr3("CAN Protocols|Protocolos CAN|CAN-Protokolle"));
+            auto *heading=new QLabel(id=="gear"?tr3("Speed/Gear|Velocidade/Mudança|Geschwindigkeit/Gang"):tr3("CAN Protocols|Protocolos CAN|CAN-Protokolle"));
             heading->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;");
             stack->addWidget(heading);
-            for(const auto &g:catalog())if(g.id.startsWith(id))addGroup(g,stack);
+            for(const auto &g:catalog())if(g.id.startsWith(id) && g.id!="gear")addGroup(g,stack);
+            if(id=="gear"){
+                auto *toggle=new QPushButton(tr3("Mechanical ratios|Relações mecânicas|Mechanische Übersetzungen"));
+                toggle->setCheckable(true);stack->addWidget(toggle,0,Qt::AlignLeft);
+                for(const auto &g:catalog())if(g.id=="gear")addGroup(g,stack);
+                auto *mechanical=stack->itemAt(stack->count()-1)->widget();
+                mechanical->hide();connect(toggle,&QPushButton::toggled,mechanical,&QWidget::setVisible);
+                note->hide();tabs->setStyleSheet("QTabWidget::pane{border:0;background:black;}");
+            }
             stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,"CAN");tabs->tabBar()->hide();
             body->setStyleSheet("QGroupBox{border:1px solid #d32b23;border-radius:6px;margin-top:8px;padding:12px 9px 5px;background:#1a1a1b;color:white;}"
                 "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 5px;background:#1a1a1b;} QLabel{background:transparent;color:white;}"
                 "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:18px;border:1px solid #87878b;padding:1px 4px;}"
                 "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
         }else for(const auto &g:catalog())if(g.id.startsWith(id,Qt::CaseSensitive))addGroup(g);
+        if(id=="wheel")tabs->tabBar()->hide();
         if(id=="pdm"){
             tabs->setObjectName("pdmTabs");
             auto updatePage=[=](int index){
@@ -1249,7 +1341,7 @@ public:
                 if(it.key().startsWith("rx") && it.key().endsWith("Timeout"))n*=1000.;
                 value=n;
             }else{
-                if(!c.choice->currentIndex() && (c.choice->currentData().toString().isEmpty() ||
+                if(c.choice->currentIndex()==c.choice->property("initialIndex").toInt() && (c.choice->currentData().toString().isEmpty() ||
                     !c.choice->property("explicitDefault").toBool()))continue;
                 value=c.choice->currentData().toString();
             }
@@ -1279,7 +1371,7 @@ public:
             }
             else {
                 c.choice->setProperty("explicitDefault",!v.isUndefined());
-                c.choice->setCurrentIndex(v.isUndefined()?0:c.choice->findData(v.toString()));
+                c.choice->setCurrentIndex(v.isUndefined()?c.choice->property("initialIndex").toInt():c.choice->findData(v.toString()));
             }
         }
         dirty=false;state->clear();return true;

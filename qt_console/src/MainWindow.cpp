@@ -4947,14 +4947,15 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     draftLink(sportRoot,"Shift cut","shift");
     draftLink(sportRoot,"Power management","power");
     auto *powerEntry=sportRoot->child(sportRoot->childCount()-1);
-    auto *speedRoot=section("Speed / Gear");
-    for(const auto &key:{"inputs.vss","speed.vehicle","speed.monitor"})addPageLink(speedRoot,findPage(key));
-    draftLink(speedRoot,"Gear setup","gear");
+    auto *speedRoot=section("Speed/Gear");
+    draftLink(speedRoot,"Speed/Gear","gear");
     draftLink(speedRoot,"Wheel setup","wheel");
+    draftLink(speedRoot,"Sensor setup","wheel");
+    speedRoot->child(2)->setData(0,Qt::UserRole+10,1);
     draftLink(speedRoot,"Speed limiter","limiter");
     draftLink(speedRoot,"Distance counters","distance");
-    draftLink(speedRoot,"Traction control","traction");
-    draftLink(speedRoot,"Target slip","slip");
+    draftLink(speedRoot,"Traction control setup","traction");
+    draftLink(speedRoot,"Traction control Target Slip","slip");
     auto *canRoot=section("CAN Bus");
     draftLink(canRoot,"CAN Bus Settings","can");
     const auto pdmLink=[=](QTreeWidgetItem *root,QString title,int page){
@@ -5092,7 +5093,7 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
                 editor->loadProject(*storedControls);
                 draft=toolWindow(editor,uiText(entry->text(0))+" • Offline");
             }
-            if(draftId=="rx" || draftId=="tx"){
+            if(draftId=="rx" || draftId=="tx" || draftId=="wheel"){
                 draft->setWindowTitle(entry->text(0));
                 if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
                     editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());

@@ -114,15 +114,15 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             for(auto *node=*it;node;node=node->parent())path.prepend(node->text(0));
             std::cout<<"CONSOLE_MENU "<<((*it)->isDisabled()?"-":"+")<<path.join(" > ").toUtf8().constData()<<std::endl;
         }
-        tree->itemClicked(tree->topLevelItem(9)->child(1),0);app.processEvents();
-        auto *modules=window.findChild<QWidget*>("tnDraft_pdm");CHECK(modules);
+        tree->itemClicked(tree->topLevelItem(8)->child(0),0);app.processEvents();
+        auto *modules=window.findChild<QWidget*>("tnDraft_gear");CHECK(modules);
         {
             auto *area=window.findChild<QMdiArea*>();
             auto *active=area->activeSubWindow();CHECK(active);
             window.resize(1440,1000);app.processEvents();
             QByteArray png;QBuffer output(&png);output.open(QIODevice::WriteOnly);
             if(modules->grab().save(&output,"PNG"))
-                for(int i=0;i<png.size();i+=3000)std::cout<<"MODULES_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
+                for(int i=0;i<png.size();i+=3000)std::cout<<"SPEED_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
             window.resize(1100,680);app.processEvents();
         }
         tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
@@ -207,7 +207,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     CHECK(indexTree->topLevelItem(3)->text(0)=="Fuel");
     CHECK(indexTree->topLevelItem(3)->child(0)->data(0,Qt::UserRole).toString()=="page/0");
     CHECK(indexTree->topLevelItem(7)->childCount()==5);
-    CHECK(indexTree->topLevelItem(8)->childCount()>=7);
+    CHECK(indexTree->topLevelItem(8)->childCount()==7);
     CHECK(indexTree->topLevelItem(9)->childCount()==7 && !indexTree->topLevelItem(9)->isDisabled());
     CHECK(!indexTree->topLevelItem(9)->child(0)->isDisabled());
     CHECK(!indexTree->topLevelItem(9)->child(1)->isDisabled());
@@ -341,7 +341,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(!tunuino::TnDraft::inconsistent(settings).isEmpty());
             CHECK(editor->restore(empty,error));
         }
-        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,3},{8,4},{8,5},{8,6},{8,7},{8,8},{9,0},{9,3},{9,5},{9,6}};
+        const QList<QPair<int,int>> pages{{5,0},{6,0},{7,0},{7,1},{7,2},{7,3},{7,4},{8,0},{8,1},{8,2},{8,3},{8,4},{8,5},{8,6},{9,0},{9,3},{9,5},{9,6}};
         for(auto pair:pages){
             auto *item=indexTree->topLevelItem(pair.first)->child(pair.second);
             if(pair.first==9 && pair.second>=5){
@@ -412,13 +412,20 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 end->setText("0");CHECK(!draft->snapshot(error).isEmpty());
                 end->clear();source->setCurrentIndex(0);enable->setCurrentIndex(0);
             }
-            if(pair.first==8 && pair.second==3)CHECK(draft->findChild<QLineEdit*>("f4_gearRatio10"));
-            if(pair.first==8 && pair.second==4){
+            if(pair.first==8 && pair.second==0){
+                CHECK(draft->findChild<QLineEdit*>("f4_gearRatio10"));
+                auto *source=draft->findChild<QComboBox*>("f4_sgSource");
+                auto *count=draft->findChild<QLineEdit*>("f4_sgCount");
+                auto *row=draft->findChild<QWidget*>("row_sgKph7");
+                CHECK(source && source->count()==7 && source->currentIndex()==2 && count && row && row->isHidden());
+                count->setText("7");CHECK(!row->isHidden());count->clear();CHECK(row->isHidden());
+            }
+            if(pair.first==8 && pair.second==1){
                 CHECK(qRound(tunuino::TnDraft::nominalMm(205,55,16))==1985);
                 CHECK(tunuino::TnDraft::nominalMm(0,55,16)==0);
                 CHECK(draft->findChild<QLineEdit*>("f4_rear2"));
             }
-            if(pair.first==8 && pair.second==5){
+            if(pair.first==8 && pair.second==3){
                 auto *mode=draft->findChild<QComboBox*>("f4_topMode");
                 auto *limit=draft->findChild<QLineEdit*>("f4_topSpeed");
                 auto *table=draft->findChild<QTableWidget*>("grid_limitTable");
@@ -427,12 +434,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 mode->setCurrentIndex(2);CHECK(!limit->isEnabled() && table->isEnabled());
                 mode->setCurrentIndex(0);
             }
-            if(pair.first==8 && pair.second==6){
+            if(pair.first==8 && pair.second==4){
                 auto *offset=draft->findChild<QLineEdit*>("f4_odometerOffset");
                 CHECK(offset);
                 offset->setText("300001");CHECK(draft->snapshot(error).isEmpty());offset->clear();
             }
-            if(pair.first==8 && pair.second==8){
+            if(pair.first==8 && pair.second==6){
                 auto *x=draft->findChild<QLineEdit*>("f4_slipXBins.0.0");
                 auto *next=draft->findChild<QLineEdit*>("f4_slipXBins.0.1");
                 auto *table=draft->findChild<QTableWidget*>("grid_targetSlip");
@@ -441,7 +448,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 CHECK(table->horizontalHeaderItem(0)->text()=="50" && draft->snapshot(error).isEmpty());
                 x->clear();next->clear();
             }
-            if(pair.first==8 && pair.second==7){
+            if(pair.first==8 && pair.second==5){
                 auto *axis=draft->findChild<QLineEdit*>("f4_tractionControlSpeedBins.0.0");
                 auto *grid=draft->findChild<QTableWidget*>("grid_tractionControlEtbDrop");
                 CHECK(axis && grid && grid->rowCount()==6 && grid->columnCount()==6);
