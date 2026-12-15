@@ -679,7 +679,7 @@ public:
 };
 }
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMainWindow(parent) {
     auto *ecuSelection=new tunuino::ProjectEcuSelection(this);
     setWindowTitle("Tunuino Console");
     resize(1400, 850);
@@ -1356,6 +1356,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         return qMakePair(openAction, saveAction);
     };
     // EMU Black V3: nine documented 3D-table toolbar actions.
+    if(startupProgress)startupProgress(16,"map editors");
     // Graph is a separate MDI window; split commands tile the table and graph.
     auto installEcumasterToolbar = [this, workspace](QVBoxLayout *layout, QWidget *page,
         QTableWidget *table, const QPair<QAction *, QAction *> &files,
@@ -1783,6 +1784,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     afrLayout->addWidget(afrFoot);
     tabs->addTab(afrPage, tr("AFR Target"));
 
+    if(startupProgress)startupProgress(28,"valve timing settings");
     auto *vvtPage = new QWidget();
     auto *vvtLayout = new QVBoxLayout(vvtPage);
     // Title is displayed by the MDI window.
@@ -2420,6 +2422,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *autotuneTool=new tunuino::AutotuneWidget;
     const auto toolWindow=[=](QWidget *widget,const QString &title){auto *window=workspace->addSubWindow(widget);window->setWindowTitle(title);window->setAttribute(Qt::WA_DeleteOnClose,false);window->resize(900,640);boundsGuard->watch(window);window->hide();return window;};
     auto *serviceWindow=toolWindow(serviceTool,tr("ECU information and Logbook"));
+    if(startupProgress)startupProgress(40,"diagnostic tools");
     auto *scopeWindow=toolWindow(scopeTool,tr("Scope"));auto *outputTestWindow=toolWindow(outputTestTool,tr("Test outputs"));auto *autotuneWindow=toolWindow(autotuneTool,autotuneTool->windowTitle());
     const auto showTool=[=](QMdiSubWindow *window){if(!ecuSelection->proteus())return;window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
     autotuneWindow->setProperty("desktopWindowId",QStringLiteral("Autotune|"));
@@ -3078,6 +3081,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *proteusOilWindow = toolWindow(proteusOil,tr("Engine protection - Oil pressure"));
     auto *uaefiOilWindow = toolWindow(uaefiOil,tr("Engine protection - Oil pressure"));
     for (auto *w : {proteusOilWindow,uaefiOilWindow}) w->resize(495,420);
+    if(startupProgress)startupProgress(55,"inputs and outputs");
     auto *proteusSwitches=new tunuino::SwitchInputs(false);
     auto *uaefiSwitches=new tunuino::SwitchInputs(true);
     auto *proteusSwitchWindow=toolWindow(proteusSwitches,tr("Sensors and inputs - Switch inputs"));
@@ -3883,6 +3887,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     exitAction->setShortcut(QKeySequence(QStringLiteral("Alt+X")));
     auto *editMenu=new QMenu(tr("Edit"),this);editMenu->setObjectName("EditMenu");
     auto *editUndo=editMenu->addAction(tr("Undo"));editUndo->setObjectName("editUndo");editUndo->setIcon(QIcon::fromTheme("edit-undo",style()->standardIcon(QStyle::SP_ArrowBack)));editUndo->setShortcut(QKeySequence("Ctrl+Z"));
+    if(startupProgress)startupProgress(69,"project tools");
     auto *editRedo=editMenu->addAction(tr("Redo"));editRedo->setObjectName("editRedo");editRedo->setIcon(QIcon::fromTheme("edit-redo",style()->standardIcon(QStyle::SP_ArrowForward)));editRedo->setShortcut(QKeySequence("Ctrl+Y"));
     auto *editHistory=editMenu->addAction(tr("Show undo list.."));editHistory->setObjectName("editHistory");editMenu->addSeparator();
     const auto tableCommand=[=](const QString &name){auto *window=workspace->activeSubWindow();return window?window->widget()->findChild<QAction*>(name):nullptr;};
@@ -4305,6 +4310,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const auto applyOptions=[=]{resizeDocks({navigationDock},{tunuino::option("panelSize",297)},Qt::Horizontal);for(auto *grid:{maps,ignitionMap,afrMap}){grid->itemChanged(grid->item(0,0));QResizeEvent resize(grid->size(),grid->size());QApplication::sendEvent(grid,&resize);grid->viewport()->update();}fuelSurface->update();ignitionSurface->update();afrSurface->update();tuneDisplay->update();for(auto *widget:findChildren<QWidget*>())widget->update();};
     tools->optionsChanged=applyOptions;applyOptions();desktopController->identitySupplier=[=]{auto state=tools->snapshot?tools->snapshot():tunuino::ToolSnapshot{};return state.valid()?state.identity.mid(20,12):QByteArray{};};
     auto allowAutoConnect=QSharedPointer<bool>::create(true);
+    if(startupProgress)startupProgress(79,"connection settings");
     tunuino::AutoConnection::Hooks autoConnectionHooks;
     autoConnectionHooks.ports = [] {
         QVector<tunuino::AutoPort> result;
@@ -4902,6 +4908,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             if(ancestor==source)addPageLink(root,*it);
         }
     };
+    if(startupProgress)startupProgress(89,"navigation");
     auto *tuneStart=section("Start");
     tuneTree->setCurrentItem(tuneStart);
     auto *setupRoot=section("Configuration");
@@ -5615,6 +5622,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(auto *action=languageMenu->findChild<QAction*>("language_"+fields["language"]->currentData().toString()))action->trigger();
         applyPanelOptions();
     });
+    if(startupProgress)startupProgress(96,"preferences");
     applyLanguage();
     const auto startOffline=[=]{
         if(!ecuSelection->selected().isEmpty() || *ecuOnline)return;

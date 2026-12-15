@@ -34,7 +34,7 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
         p.end();
         return image;
     }
-    p.drawPixmap(QRectF(540-logo.width()/4.,48-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
+    p.drawPixmap(QRectF(506-logo.width()/4.,64-logo.height()/4.,logo.width()/2.,logo.height()/2.),logo,logo.rect());
     // Only the engine region of the approved artwork is used. Version, branding
     // and loading stages are drawn independently for every build.
     static const QImage engine=[] {
@@ -53,14 +53,26 @@ QPixmap launchPanel(const QString &stage,int progress,bool setup=false) {
         mask.end();
         return tile;
     }();
-    p.drawImage(QRectF(13,4,284,127),engine,engine.rect());
-    text({20,130,272,24},"VERSION  "+QCoreApplication::applicationVersion(),14,QColor("#ff5656"),true);
-    text({335,84,403,29},stage,14,Qt::white,true);
-    p.setPen(Qt::NoPen);
-    for(int n=0;n<40;++n){
-        p.setBrush(n<progress?QColor("#e52c36"):QColor("#343438"));
-        p.drawRect(QRectF(339+n*10,125,8,12));
+    p.drawImage(QRectF(2,20,256,114),engine,engine.rect());
+    text({14,132,215,24},QCoreApplication::applicationVersion(),16,QColor("#ff4444"),true);
+
+    const QRect track(266,122,478,26);
+    p.setPen(QPen(QColor("#43373a"),1));
+    p.setBrush(QColor("#212126"));
+    p.drawRoundedRect(track.adjusted(-1,-1,1,1),3,3);
+    QLinearGradient red(0,track.top(),0,track.bottom());
+    red.setColorAt(0,QColor("#ff6868"));
+    red.setColorAt(1,QColor("#c31a24"));
+    if(progress>0){
+        p.save();
+        p.setClipRect(QRect(track.topLeft(),QSize(track.width()*qBound(0,progress,100)/100,track.height())));
+        p.fillRect(track,red);
+        for(int x=track.left()+24;x<track.right();x+=24)
+            p.fillRect(QRect(x,track.top(),1,track.height()),QColor("#861c23"));
+        p.restore();
     }
+    text(track.translated(0,1),stage,12,QColor("#552025"),true);
+    text(track,stage,12,Qt::white,true);
     p.end();
     return image;
 }
@@ -73,11 +85,19 @@ int main(int argc, char *argv[]) {
     QApplication::setOrganizationName("Tunuino");
     if(app.arguments().contains("--render-setup-art")){
         const auto banner=launchPanel("Tunuino Console Setup",0,true);
-        const auto splash=launchPanel("Loading Tunuino Console...",18);
+        const auto splash=launchPanel("Tunuino is loading engine settings...",50);
+        // Verify the actual rendered track in the Windows packaging path.
+        for(int percent:{0,5,50,100}){
+            const auto frame=launchPanel("Tunuino is loading...",percent).toImage();
+            for(int x:{2,40,450}){
+                const auto color=frame.pixelColor((266+x)*2,125*2);
+                if((color.red()>150)!=(x<478*percent/100))return 1;
+            }
+        }
         return banner.toImage().convertToFormat(QImage::Format_RGB888).save("setup-panel.bmp")
             && splash.scaledToWidth(760,Qt::SmoothTransformation).save("startup.png") ? 0 : 1;
     }
-    QSplashScreen splash(launchPanel("Starting Tunuino Console...",4));
+    QSplashScreen splash(launchPanel("Tunuino is loading...",0));
     splash.show();
     splash.repaint();
     app.setStyle(QStyleFactory::create("Fusion"));
@@ -115,11 +135,14 @@ int main(int argc, char *argv[]) {
         QScrollBar { background: #191919; }
         QScrollBar::handle { background: #606267; min-height: 18px; min-width: 18px; }
     )QSS" + tunuino::PanelTheme::controls());
-    splash.setPixmap(launchPanel("Loading Tunuino Console...",18));
-    splash.repaint();
-    MainWindow window;
-    splash.setPixmap(launchPanel("Opening workspace...",40));
-    splash.repaint();
+    const auto report=[&splash](int percent,const QString &stage){
+        splash.setPixmap(launchPanel("Tunuino is loading "+stage+"...",percent));
+        // Paint synchronously without dispatching timers during window construction.
+        splash.QWidget::repaint();
+    };
+    report(5,"the workspace");
+    MainWindow window(nullptr,report);
+    report(100,"Start");
     window.show();
     splash.finish(&window);
     return app.exec();
