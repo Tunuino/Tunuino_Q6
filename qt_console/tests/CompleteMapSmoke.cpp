@@ -318,6 +318,30 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                     CHECK(error.isEmpty() && !filtered.isEmpty());
                     filter->setCurrentIndex(1);CHECK(frame->isHidden());
                     CHECK(draft->restore(filtered,error) && !frame->isHidden());
+                    auto *unit=draft->findChild<QComboBox*>("f4_rx1PositionUnit");
+                    auto *bit=draft->findChild<QLineEdit*>("f4_rx1MatchBit");
+                    CHECK(unit && bit && bit->isHidden() && !offset->isHidden());
+                    unit->setCurrentIndex(unit->findData("bitOffset"));
+                    CHECK(!bit->isHidden() && offset->isHidden());
+                    bit->setText("4");
+                    filter->setCurrentIndex(2);
+                    frame->setText("B0 4A 03");
+                    draft->findChild<QLineEdit*>("f4_rx1Mask")->setText("0");
+                    draft->findChild<QLineEdit*>("f4_rx1Match")->setText("0xAB34");
+                    CHECK(result->text()=="Accepted");
+                    draft->findChild<QComboBox*>("f4_rx1Endian")->setCurrentIndex(1);
+                    CHECK(result->text()=="Rejected");
+                    bit->setText("49");CHECK(draft->snapshot(error).isEmpty());
+                    bit->setText("48");
+                    const auto bitsDoc=draft->snapshot(error);
+                    CHECK(!bitsDoc.isEmpty());
+                    CHECK(draft->restore(filtered,error) && bit->isHidden());
+                    CHECK(draft->restore(bitsDoc,error) && bit->text()=="48" && offset->isHidden());
+                    draft->findChild<QComboBox*>("f4_rx1Width")->setCurrentIndex(1);
+                    draft->findChild<QLineEdit*>("f4_rx1Match")->setText("0xFE");
+                    bit->setText("56");frame->setText("00 00 00 00 00 00 00 FE");
+                    CHECK(result->text()=="Accepted" && !draft->snapshot(error).isEmpty());
+                    bit->setText("57");CHECK(draft->snapshot(error).isEmpty());
                     CHECK(draft->restore(blank,error));
                 }
                 if(pair.second==6){

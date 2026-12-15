@@ -326,6 +326,8 @@ class TnDraft final : public QWidget {
                               <<number(p+"Interval","Request interval|Intervalo entre pedidos|Abfrageintervall",65535,"ms",1)
                               <<choice(p+"Filter","Match|Filtro|Filter",{"false","equal","different"})
                               <<choice(p+"Width","Match width|Largura do filtro|Filterbreite",{"8 bit","16 bit"})
+                              <<choice(p+"PositionUnit","Position unit|Unidade de posição|Positionseinheit",{"byteOffset","bitOffset"})
+                              <<number(p+"MatchBit","Start bit (0 = LSB)|Bit inicial (0 = LSB)|Startbit (0 = LSB)",63)
                               <<number(p+"MatchByte","Match byte|Byte de comparação|Vergleichsbyte",7)
                               <<number(p+"Mask","Mask|Máscara|Maske",65535,"ID")
                               <<number(p+"Match","Match value|Valor de comparação|Vergleichswert",65535,"ID");
@@ -360,6 +362,8 @@ class TnDraft final : public QWidget {
     QString tr3(const QString &s)const{return s.split('|').value(lang,s);}
     QString option(const QString &s)const{
         static const QMap<QString,QString> words{
+            {"byteOffset","Bytes|Bytes|Bytes"},
+            {"bitOffset","Bits|Bits|Bits"},
             {"equal","Must match|Tem de coincidir|Muss übereinstimmen"},
             {"different","Must not match|Não pode coincidir|Darf nicht übereinstimmen"},
             {"onChange","On change|Ao mudar|Bei Änderung"},
@@ -547,26 +551,36 @@ class TnDraft final : public QWidget {
                     int n=input.toInt(&ok,input.startsWith("0x",Qt::CaseInsensitive)?16:10);
                     return ok?n:-1;
                 };
-                const int start=read("MatchByte"), expected=read("Match");
+                const bool bits=cells.value(id+"PositionUnit").choice->currentData().toString()=="bitOffset";
+                const int pos=read(bits?"MatchBit":"MatchByte"), expected=read("Match");
+                if(pos<0 || pos>(bits?63:7))return;
+                const int bit=bits?pos:pos*8;
                 const bool wide=cells.value(id+"Width").choice->currentIndex()==2;
                 const int full=wide?65535:255;
                 int mask=cells.value(id+"Mask").number->text().trimmed().isEmpty()?0:read("Mask");
-                if(start<0 || start+int(wide)>=frame.size() || expected<0 || expected>full || mask<0 || mask>full)return;
+                if(bit+(wide?16:8)>frame.size()*8 || expected<0 || expected>full || mask<0 || mask>full)return;
                 if(!mask)mask=full;
-                int value=quint8(frame.at(start));
+                // Extract consecutive octets LSB-first before applying the selected byte order.
+                const auto octet=[&frame](int at){
+                    const int index=at/8, shift=at%8;
+                    int pair=quint8(frame.at(index));
+                    if(shift)pair|=int(quint8(frame.at(index+1)))<<8;
+                    return (pair>>shift)&255;
+                };
+                int value=octet(bit);
                 if(wide){
                     const auto order=cells.value(id+"Endian").choice->currentData().toString();
                     if(order.isEmpty())return;
-                    const int next=quint8(frame.at(start+1));
+                    const int next=octet(bit+8);
                     value=order=="Big endian"?(value<<8)|next:(next<<8)|value;
                 }
                 const bool match=(value&mask)==(expected&mask);
                 verdict->setText(match==(op=="equal")?tr3("Accepted|Aceite|Akzeptiert"):tr3("Rejected|Rejeitada|Abgelehnt"));
             };
             connect(sample,&QLineEdit::textChanged,panel,preview);
-            for(const QString &key:QStringList{"MatchByte","Mask","Match"})
+            for(const QString &key:QStringList{"MatchByte","MatchBit","Mask","Match"})
                 connect(cells.value(g.id+key).number,&QLineEdit::textChanged,panel,preview);
-            for(const QString &key:QStringList{"Width","Endian","Filter"})
+            for(const QString &key:QStringList{"Width","Endian","Filter","PositionUnit"})
                 connect(cells.value(g.id+key).choice,&QComboBox::currentIndexChanged,panel,preview);
             auto refresh=[this,mode,timeout,filter,sample,verdict,form,idLabel,pidLabel,id=g.id]{
                 const QString selected=mode->currentData().toString();
@@ -583,9 +597,13 @@ class TnDraft final : public QWidget {
                     if(key=="Mode")continue;
                     bool visible=!disabled;
                     if(key=="Pid" || key=="Interval")visible=visible && (obd || selected.isEmpty());
-                    if(key=="Width" || key=="MatchByte" || key=="Mask" || key=="Match")
+                    if(key=="Width" || key=="PositionUnit" || key=="MatchBit" || key=="MatchByte" || key=="Mask" || key=="Match")
                         visible=visible && filter->currentData().toString()!="false";
                     if(key=="Timeout")visible=visible && timeout->currentData().toString()!="false";
+                    if(key=="MatchBit" || key=="MatchByte"){
+                        const bool bits=cells.value(id+"PositionUnit").choice->currentData().toString()=="bitOffset";
+                        visible=visible && (bits==(key=="MatchBit"));
+                    }
                     const Cell &cell=it.value();
                     QWidget *field=cell.number?static_cast<QWidget*>(cell.number):cell.choice;
                     form->setRowVisible(field,visible);
@@ -593,6 +611,7 @@ class TnDraft final : public QWidget {
             };
             connect(mode,&QComboBox::currentIndexChanged,panel,refresh);
             connect(timeout,&QComboBox::currentIndexChanged,panel,refresh);
+            connect(cells.value(g.id+"PositionUnit").choice,&QComboBox::currentIndexChanged,panel,refresh);
             connect(filter,&QComboBox::currentIndexChanged,panel,refresh);
             refresh();
         }
@@ -783,7 +802,9 @@ public:
                 if(values[p+"Mode"].toString()=="OBD2 01" && values[p+"Pid"].toDouble()>255)return p+" PID";
                 if(kind=="rx" && values[p+"Filter"].toString()!="false" && values[p+"Mode"].toString()!="false"){
                     const bool wide=values[p+"Width"].toString()=="16 bit";
-                    if(wide && values[p+"MatchByte"].toDouble()>6)return p+"MatchByte";
+                    if(values[p+"PositionUnit"].toString()=="bitOffset"){
+                        if(values[p+"MatchBit"].toDouble()>(wide?48:56))return p+"MatchBit";
+                    }else if(wide && values[p+"MatchByte"].toDouble()>6)return p+"MatchByte";
                     if(!wide && (values[p+"Mask"].toDouble()>255 || values[p+"Match"].toDouble()>255))return p+"Mask / Match";
                 }
                 unsigned used=0;
