@@ -61,6 +61,7 @@ class TnDraft final : public QWidget {
         double step;
         int rows, cols;
         QStringList options;
+        QString frameTitle{};
     };
     struct Group {QString id,title; QList<Field> fields;};
     static const QList<Group> &catalog(){
@@ -491,11 +492,20 @@ class TnDraft final : public QWidget {
             <<choice("legacyInput","Input module|Módulo de entradas|Eingangsmodul",{"notInstalled","installed"})
             <<choice("legacy8Output","8 Output Module|Módulo de 8 saídas|8-Kanal-Ausgangsmodul",{"notInstalled","installed"})
             <<choice("legacyE-Throttle","E-Throttle module|Módulo E-Throttle|E-Throttle-Modul",{"notInstalled","installed","alternateAddress"});
-        result.append(Group{"pdmSettings","PDM settings|Definições do PDM|PDM-Einstellungen",{
-            choice("pdmRate","PDM CAN bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
-            choice("pdmSupply","5 V output|Saída de 5 V|5-V-Ausgang",{"alwaysOnPdm","ecuOnPdm"}),
-            choice("pdmReset","Reset faults at ECU startup|Limpar falhas ao ligar a ECU|Fehler bei ECU-Start löschen",{"false","true"})
-        }});
+        Group settings{"pdmView1Settings","PDM Settings|Definições PDM|PDM-Einstellungen",{
+            choice("pdmSupply","5V Output Activation|Ativação da saída 5 V|5-V-Ausgang",{"alwaysOnPdm","ecuOnPdm"}),
+            choice("pdmReset","Automatic Fault Reset|Reposição automática de falhas|Automatischer Fehlerreset",{"false","true"}),
+            choice("pdmForce","Force one output to ECU Supply|Forçar uma saída para alimentar a ECU|ECU-Versorgung erzwingen",{"true","false"}),
+            choice("pdmConstant","Constant on mode|Sempre ligado|Dauerbetrieb",{"false","true"}),
+            choice("pdmLowPower","Low Power Mode|Modo de baixo consumo|Energiesparmodus",{"false","wakeInputs"}),
+            number("pdmSleep","Enter low power mode after (s)|Entrar após (s)|Wartezeit (s)",65535),
+            choice("pdmRate","PDM CAN Bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
+            choice("pdmId","PDM ID|ID do PDM|PDM-ID",{"PDM 1 (default)","PDM 2"})
+        }};
+        for(int i=0;i<settings.fields.size();++i)
+            settings.fields[i].frameTitle=i<4?"PDM General Settings|Definições gerais PDM|Allgemeine PDM-Einstellungen":
+                i<6?"PDM Low Power Mode|Baixo consumo PDM|PDM-Energiesparmodus":"CAN Settings|Definições CAN|CAN-Einstellungen";
+        result.append(settings);
         result.append(Group{"pdmKeys","Keypad settings|Definições do teclado|Tastenfeld-Einstellungen",{
             choice("pdmKeypad","PDM keypad|Teclado do PDM|PDM-Tastenfeld",{"false","Grayhill 15 • CANopen"}),
             choice("pdmLight","Backlight|Retroiluminação|Beleuchtung",{"alwaysOnPdm","ignPdm","ign60","ign300"}),
@@ -525,7 +535,8 @@ class TnDraft final : public QWidget {
         const int endPdm=result.size();
         for(int i=endPdm-4;i<endPdm;++i){
             Group second=result.at(i);
-            second.id.insert(3,"2");
+            if(second.id=="pdmView1Settings")second.id="pdmView2Settings";
+            else second.id.insert(3,"2");
             for(auto &f:second.fields)f.key.insert(3,"2");
             result.append(second);
         }
@@ -746,6 +757,7 @@ class TnDraft final : public QWidget {
                 }});
             }
         }
+        appendPdmViews(result);
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             const int count=kind=="obd"?1:kind=="rx"?36:10;
             for(int i=1;i<=count;++i){
@@ -874,11 +886,18 @@ class TnDraft final : public QWidget {
             auto *box=c.choice=new QComboBox;
             const bool module=key.startsWith("module") || key.startsWith("legacy") || key=="pdmInstalled" || key=="pdmBus";
             const bool proto=key.startsWith("proto");
-            if(!key.startsWith("canKeypad") && !module && !proto && !key.startsWith("sg") && !key.startsWith("canKeys"))box->addItem(QString::fromUtf8("—"),QString());
+            if(f.frameTitle.isEmpty() && !key.startsWith("canKeypad") && !module && !proto && !key.startsWith("sg") && !key.startsWith("canKeys"))box->addItem(QString::fromUtf8("—"),QString());
             auto choices=f.options;
             if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
             for(const auto &v:choices){
                 auto label=option(v);
+                if(!f.frameTitle.isEmpty()){
+                    if(v=="500kbps")label=tr3("500 kbit (default)|500 kbit (predefinido)|500 kbit (Standard)");
+                    if(v=="1Mbps")label="1 MBit";
+                    if(v=="ecuOnPdm")label=tr3("ECU turn on|Ao ligar a ECU|Beim ECU-Start");
+                    if(v=="wakeInputs")label=tr3("Enabled, wake up from change on PDM input 1-7|Acordar ao mudar uma entrada PDM 1-7|Aufwecken bei Änderung am PDM-Eingang 1-7");
+                    if(key.endsWith("Reset") && v=="true")label=tr3("Clear faults when ECU is turned on|Limpar falhas ao ligar a ECU|Fehler bei ECU-Start löschen");
+                }
                 if(key=="moduleKeypad" && v=="installed")label=tr3("Installed (1 keypad)|Instalado (1 teclado)|Installiert (1 Tastenfeld)");
                 if(v=="twoKeypads")label=tr3("Installed (2 keypads)|Instalados (2 teclados)|Installiert (2 Tastenfelder)");
                 if(v=="alternateAddress")label=tr3("Installed (alternative address)|Instalado (endereço alternativo)|Installiert (alternative Adresse)");
@@ -955,6 +974,10 @@ class TnDraft final : public QWidget {
                 box->setProperty("initialIndex",box->currentIndex());
             }
 
+            if(!f.frameTitle.isEmpty() && key.startsWith("pdmView") && key.endsWith("Rate")){
+                box->setCurrentIndex(box->findData("10Hz"));
+                box->setProperty("initialIndex",box->currentIndex());
+            }
             widget=box;
         }else{
             auto *line=c.number=new QLineEdit;
@@ -1079,7 +1102,9 @@ class TnDraft final : public QWidget {
         }
         stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,tr3(g.title));
     }
+    #include "PdmViews.inc"
     void addGroup(const Group &g,QVBoxLayout *combined=nullptr){
+        if(g.id.startsWith("pdmView")){addPdmView(g);return;}
         if(g.id=="pdmCanSetup"){keypadSetup(g);return;}
         auto *scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
@@ -1645,6 +1670,10 @@ public:
     static double nominalMm(double width,double profile,double rim){
         if(width<=0 || profile<=0 || rim<=0)return 0;
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
+    }
+    void selectPdmView(const QString &id){
+        for(int i=0;i<tabs->count();++i)
+            if(tabs->widget(i)->objectName()==id){tabs->setCurrentIndex(i);return;}
     }
     void selectPage(int page){tabs->setCurrentIndex(page);}
     static QString inconsistent(const QJsonObject &values){

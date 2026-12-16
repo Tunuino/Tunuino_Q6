@@ -5056,7 +5056,9 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             return;
         }
         auto *current=tuneTree->currentItem();
-        if(current && (pdmRoots->contains(current) || pdmRoots->contains(current->parent()) || canKeys->contains(current) || canKeys->contains(current->parent())))
+        auto *top=current;
+        while(top && top->parent())top=top->parent();
+        if(current && (pdmRoots->contains(top) || canKeys->contains(current) || canKeys->contains(current->parent())))
             tuneTree->setCurrentItem(canRoot->child(1));
         if(auto *window=drafts->value("pdm").data()){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->selectPage(0);
@@ -5069,10 +5071,35 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             root->setFont(0,canRoot->font(0));
             tuneTree->insertTopLevelItem(tuneTree->indexOfTopLevelItem(canRoot)+1+i,root);
             pdmRoots->append(root);
-            pdmLink(root,"PDM settings",1+4*i);
-            if(count==1)pdmLink(root,"Keypad settings",2);
-            pdmLink(root,"Button settings",3+4*i);
-            pdmLink(root,"Internal outputs",4+4*i);
+            const auto view=QString("pdmView%1").arg(i+1);
+            const auto device=QString("PDM%1 ").arg(i+1);
+            const auto folder=[&](QTreeWidgetItem *parent,QString title){
+                auto *child=new QTreeWidgetItem(parent,QStringList{title});
+                child->setFont(0,root->font(0));
+                return child;
+            };
+            const auto link=[&](QTreeWidgetItem *parent,QString title,QString suffix){
+                draftLink(parent,title,"pdm");
+                parent->child(parent->childCount()-1)->setData(0,Qt::UserRole+12,view+suffix);
+            };
+            link(root,"PDM Version","Version");
+            link(root,"PDM Settings","Settings");
+            auto *outputs=folder(root,"PDM Outputs");
+            link(outputs,"Output functions","Functions");
+            link(outputs,"Output settings","Faults");
+            link(outputs,"Output default states","Defaults");
+            link(outputs,"Output 3-8 modes","Modes");
+            const auto series=[&](QTreeWidgetItem *parent,QString name,QString label,QString suffix,int size){
+                auto *node=folder(parent,name);
+                for(int j=1;j<=size;++j)link(node,label+QString::number(j),suffix+QString::number(j));
+            };
+            series(root,"PDM Inputs","Input ","Input",7);
+            auto *advanced=folder(root,"PDM Advanced");
+            series(advanced,"PDM Internal outputs","PDM Internal Output ","Internal",10);
+            series(advanced,"PDM CAN Inputs",device+"CAN input value ","Rx",12);
+            series(advanced,"PDM CAN Outputs",device+"CAN Output ","Tx",6);
+            series(advanced,"PDM Bit Builder channels","PDM Bit Builder ","Bits",6);
+            link(root,device+"Error codes","Errors");
         }
         for(int i=0;i<keys;++i){
             pdmLink(canRoot,QString("Keypad %1 settings").arg(i+1),9+i);
@@ -5197,8 +5224,11 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             }
             if(draftId=="rx" || draftId=="tx" || draftId=="wheel" || draftId=="dsg" || draftId=="dct" || draftId=="hp8"){
                 draft->setWindowTitle(entry->text(0));
-                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
-                    editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
+                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget())){
+                    const auto view=entry->data(0,Qt::UserRole+12).toString();
+                    if(view.isEmpty())editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
+                    else editor->selectPdmView(view);
+                }
             }
             if(draftId=="pdm"){
                 draft->setWindowTitle(entry->text(0));

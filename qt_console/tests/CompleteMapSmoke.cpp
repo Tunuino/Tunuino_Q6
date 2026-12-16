@@ -1,3 +1,4 @@
+#include <QSet>
 #include <QTreeWidgetItemIterator>
 #include <QBuffer>
 #include "../src/CanTools.h"
@@ -365,13 +366,30 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(installed && installed->currentData().toString()=="false");
             installed->setCurrentIndex(installed->findData("true"));
             auto *pdm=indexTree->topLevelItem(10);
-            CHECK(pdm && pdm->text(0)=="PDM 1" && pdm->childCount()==4);
+            CHECK(pdm && pdm->text(0)=="PDM 1" && pdm->childCount()==6);
             const auto withPdm=editor->snapshot(error);
             CHECK(!withPdm.isEmpty());
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
-            CHECK(tabs->currentIndex()==2 && tabs->tabBar()->isHidden());
-            indexTree->itemClicked(pdm->child(3),0);app.processEvents();
-            CHECK(tabs->currentIndex()==4);
+            CHECK(tabs->currentIndex()==1 && tabs->tabBar()->isHidden());
+            CHECK(pdm->child(2)->childCount()==4 && pdm->child(3)->childCount()==7);
+            CHECK(pdm->child(4)->childCount()==4);
+            CHECK(pdm->child(4)->child(0)->childCount()==10 && pdm->child(4)->child(1)->childCount()==12);
+            CHECK(pdm->child(4)->child(2)->childCount()==6 && pdm->child(4)->child(3)->childCount()==6);
+            auto *sleep=editor->findChild<QLineEdit*>("f4_pdmSleep");
+            auto *low=editor->findChild<QComboBox*>("f4_pdmLowPower");
+            CHECK(sleep && low && sleep->isHidden());
+            low->setCurrentIndex(1);CHECK(!sleep->isHidden());low->setCurrentIndex(0);
+            auto *input=pdm->child(3)->child(6);
+            indexTree->itemClicked(input,0);app.processEvents();
+            CHECK(tabs->currentWidget()->objectName()=="pdmView1Input7");
+            auto *latch=editor->findChild<QComboBox*>("f4_pdmView1Input7Latch");
+            auto *third=editor->findChild<QComboBox*>("f4_pdmView1Input7Function3");
+            CHECK(latch && third && third->isHidden());
+            latch->setCurrentIndex(6);CHECK(!third->isHidden());latch->setCurrentIndex(0);
+            auto *nested=pdm->child(4)->child(3)->child(5);
+            indexTree->setCurrentItem(nested);
+            indexTree->itemClicked(nested,0);
+            CHECK(tabs->currentWidget()->objectName()=="pdmView1Bits6");
             installed->setCurrentIndex(0);
             CHECK(indexTree->topLevelItemCount()==15 && tabs->currentIndex()==0);
             editor->loadProject(QJsonObject{{"pdm",withPdm.value("values")}});
@@ -388,7 +406,30 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 if(k)CHECK(can->child(7+k)->text(0)=="Keypad Setup");
                 for(int i=1;i<=k;++i)CHECK(can->child(6+i)->text(0)==QString("Keypad %1 settings").arg(i));
             }
-            indexTree->itemClicked(indexTree->topLevelItem(11)->child(0),0);
+            for(int i=1;i<=2;++i){
+                auto *device=indexTree->topLevelItem(9+i);
+                QList<QTreeWidgetItem*> pending{device};
+                QSet<QString> pages;
+                while(!pending.isEmpty()){
+                    auto *item=pending.takeFirst();
+                    for(int j=0;j<item->childCount();++j)pending.append(item->child(j));
+                    if(item->childCount())continue;
+                    indexTree->itemClicked(item,0);
+                    const auto id=tabs->currentWidget()->objectName();
+                    CHECK(id.startsWith(QString("pdmView%1").arg(i)) && id==item->data(0,Qt::UserRole+12).toString());
+                    pages.insert(id);
+                }
+                CHECK(pages.size()==48);
+            }
+            auto *name1=editor->findChild<QLineEdit*>("f4_pdmView1Functions20Description");
+            auto *name2=editor->findChild<QLineEdit*>("f4_pdmView2Functions20Description");
+            CHECK(name1 && name2);
+            name1->setText("First");name2->setText("Second");
+            auto pdmCopy=editor->snapshot(error);
+            CHECK(!pdmCopy.isEmpty());
+            name1->clear();name2->clear();
+            CHECK(editor->restore(pdmCopy,error) && name1->text()=="First" && name2->text()=="Second");
+            indexTree->itemClicked(indexTree->topLevelItem(11)->child(1),0);
             CHECK(tabs->currentIndex()==5);
             auto *supply=editor->findChild<QComboBox*>("f4_pdm2Supply");
             CHECK(supply);supply->setCurrentIndex(1);
