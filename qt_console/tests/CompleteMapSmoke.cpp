@@ -177,7 +177,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     auto *indexTree=window.findChild<QTreeWidget*>("TuningIndex");
     auto *indexTab=window.findChild<QPushButton*>("tuneMode");
     CHECK(indexTree && indexTab && indexTab->isChecked() && !indexTree->isHidden());
-    CHECK(indexTree->topLevelItemCount()==16);
+    CHECK(indexTree->topLevelItemCount()==15);
     {
         auto *config=indexTree->topLevelItem(1);
         CHECK(config->isExpanded());
@@ -333,8 +333,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             }
             CHECK(panel->widget(1)->findChild<QLineEdit*>("canD7")->text()=="0xB");
             CHECK(can->child(5)->childCount()==36 && can->child(6)->childCount()==10);
-            auto *pdm=indexTree->topLevelItem(15);
-            CHECK(pdm->text(0)=="PDM" && pdm->childCount()==4);
+            CHECK(indexTree->topLevelItemCount()==15);
             indexTree->itemClicked(can->child(1),0);app.processEvents();
             auto *editor=dynamic_cast<tunuino::TnDraft*>(window.findChild<QWidget*>("tnDraft_pdm"));
             CHECK(editor);
@@ -355,10 +354,23 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(editor->restore(empty,error) && editor->snapshot(error)==empty);
             CHECK(editor->findChild<QComboBox*>("f4_moduleExpansion4")->count()==2);
             CHECK(editor->findChild<QComboBox*>("f4_pdmBus")->currentText()=="CAN 1");
+            auto *installed=editor->findChild<QComboBox*>("f4_pdmInstalled");
+            CHECK(installed && installed->currentData().toString()=="false");
+            installed->setCurrentIndex(installed->findData("true"));
+            auto *pdm=indexTree->topLevelItem(15);
+            CHECK(pdm && pdm->text(0)=="PDM" && pdm->childCount()==4);
+            const auto withPdm=editor->snapshot(error);
+            CHECK(!withPdm.isEmpty());
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
             CHECK(tabs->currentIndex()==2 && !tabs->tabBar()->isHidden());
             indexTree->itemClicked(pdm->child(3),0);app.processEvents();
             CHECK(tabs->currentIndex()==4);
+            installed->setCurrentIndex(0);
+            CHECK(indexTree->topLevelItemCount()==15 && tabs->currentIndex()==0);
+            editor->loadProject(QJsonObject{{"pdm",withPdm.value("values")}});
+            CHECK(indexTree->topLevelItemCount()==16);
+            editor->loadProject(QJsonObject{});
+            CHECK(indexTree->topLevelItemCount()==15);
             QJsonObject settings{{"pdmInstalled","true"},{"pdmBus","CAN 2"},{"pdmRate","1Mbps"},
                 {"pdmKeypad","Grayhill 15 • CANopen"},{"pdmButton15Mode","3"},
                 {"pdmRoute1Source","PDM Button 15 State"},{"pdmRoute1State",2}};

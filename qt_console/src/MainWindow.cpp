@@ -3703,9 +3703,11 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
     const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
     const auto storedControls=QSharedPointer<QJsonObject>::create();
+    const auto syncPdm=QSharedPointer<std::function<void(bool)>>::create();
     const auto syncDrive=QSharedPointer<std::function<void(QString)>>::create();
     const auto loadControls=[=](const QJsonObject &controls){
         *storedControls=controls;
+        if(*syncPdm)(*syncPdm)(controls.value("pdm").toObject().value("pdmInstalled").toString()=="true");
         if(*syncDrive)(*syncDrive)(controls.value("protocols").toObject().value("protoDrive").toString());
         for(auto window:*drafts)if(window){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->loadProject(controls);
@@ -5026,11 +5028,27 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     auto *tuningRoot=section("Tuning");
     addPageLink(tuningRoot,findPage("page/12"));
     addGroup(tuningRoot,logCategory);
-    auto *pdmRoot=section("PDM");
-    pdmLink(pdmRoot,"PDM settings",1);
-    pdmLink(pdmRoot,"Keypad settings",2);
-    pdmLink(pdmRoot,"Button settings",3);
-    pdmLink(pdmRoot,"Internal outputs",4);
+    const auto pdmRoot=QSharedPointer<QTreeWidgetItem*>::create(nullptr);
+    *syncPdm=[=](bool installed){
+        if(installed==(*pdmRoot!=nullptr))return;
+        if(!installed){
+            if(auto *window=drafts->value("pdm").data()){
+                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))
+                    editor->selectPage(0);
+                window->setWindowTitle("CAN Modules");
+            }
+            if(tuneTree->currentItem() && (tuneTree->currentItem()==*pdmRoot || tuneTree->currentItem()->parent()==*pdmRoot))
+                tuneTree->setCurrentItem(canRoot->child(1));
+            delete *pdmRoot;
+            *pdmRoot=nullptr;
+            return;
+        }
+        *pdmRoot=section("PDM");
+        pdmLink(*pdmRoot,"PDM settings",1);
+        pdmLink(*pdmRoot,"Keypad settings",2);
+        pdmLink(*pdmRoot,"Button settings",3);
+        pdmLink(*pdmRoot,"Internal outputs",4);
+    };
     auto *home=new QWidget(workspace->viewport());
     home->setObjectName("StartPage");
     home->setStyleSheet("#StartPage{background:black;} #StartPage QLabel{color:#f4f4f4;background:black;font:9pt 'Segoe UI';}"
@@ -5122,6 +5140,12 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             auto &draft=(*drafts)[draftId];
             if(!draft){
                 auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
+                if(draftId=="pdm"){
+                    auto *installed=editor->findChild<QComboBox*>("f4_pdmInstalled");
+                    connect(installed,&QComboBox::currentIndexChanged,tuneTree,[=]{
+                        (*syncPdm)(installed->currentData().toString()=="true");
+                    });
+                }
                 if(draftId=="protocols"){
                     auto *drive=editor->findChild<QComboBox*>("f4_protoDrive");
                     connect(drive,&QComboBox::currentIndexChanged,tuneTree,[=]{(*syncDrive)(drive->currentData().toString());});
