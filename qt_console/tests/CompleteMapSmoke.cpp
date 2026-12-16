@@ -417,13 +417,42 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             encoder->setText("256");CHECK(editor->snapshot(error).isEmpty());encoder->setText("255");
             targetId->setCurrentIndex(1);idField->setText("0x2A");
             auto *type=editor->findChild<QComboBox*>("f4_canKeypad2Type");
-            CHECK(type);type->setCurrentIndex(2);
+            auto *padOne=editor->findChild<QComboBox*>("f4_canKeypad1Type");
+            CHECK(type && padOne && type->count()==8 && padOne->count()==8);
+            for(int pad=0;pad<2;++pad){
+                auto *selector=pad?type:padOne;
+                auto *node=can->child(7+pad);
+                const int counts[]={0,4,6,8,12,15,16,17};
+                for(int i=0;i<8;++i){
+                    selector->setCurrentIndex(i);
+                    CHECK(node->childCount()==counts[i]);
+                }
+                CHECK(node->child(14)->text(0)=="Button 15" && node->child(16)->text(0)=="Encoder 2");
+                selector->setCurrentIndex(6);
+                CHECK(node->child(12)->text(0)=="Encoder 1");
+                indexTree->itemClicked(node->child(15),0);app.processEvents();
+                CHECK(tabs->currentIndex()==30+pad*19);
+                CHECK(tabs->currentWidget()->findChild<QComboBox*>(QString("f4_canKeypad%1Encoder4Pattern").arg(pad+1))->count()==3);
+                indexTree->itemClicked(node->child(0),0);app.processEvents();
+                auto *steps=tabs->currentWidget()->findChild<QComboBox*>(QString("f4_canKeypad%1Button1Mode").arg(pad+1));
+                CHECK(steps && steps->count()==10);
+                steps->setCurrentIndex(8+pad);
+                auto *desc=tabs->currentWidget()->findChild<QLineEdit*>(QString("f4_canKeypad%1Button1Description").arg(pad+1));
+                CHECK(desc);desc->setText(QString("Test %1").arg(pad));
+                indexTree->itemClicked(node,0);app.processEvents();
+                CHECK(tabs->currentIndex()==9+pad);
+            }
+            padOne->setCurrentIndex(0);type->setCurrentIndex(2);
             const auto both=editor->snapshot(error);
             CHECK(!both.isEmpty() && editor->restore(empty,error));
             CHECK(indexTree->topLevelItemCount()==15 && can->childCount()==7);
             editor->loadProject(QJsonObject{{"pdm",both.value("values")}});
             CHECK(indexTree->topLevelItemCount()==17 && can->childCount()==10);
             CHECK(supply->currentIndex()==1 && type->currentIndex()==2);
+            CHECK(can->child(7)->childCount()==0 && can->child(8)->childCount()==6);
+            CHECK(editor->findChild<QLineEdit*>("f4_canKeypad2Button1Description")->text()=="Test 1");
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Mode")->currentIndex()==8);
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Mode")->currentIndex()==9);
             CHECK(keyModel->currentData().toString()=="Racepad PKP-3500-SI-MT");
             CHECK(keyShow->currentData().toString()=="LED show");
             CHECK(targetId->currentIndex()==1 && setId->currentIndex()==0 && idField->text()=="0x2A");

@@ -3703,12 +3703,12 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
     const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
     const auto storedControls=QSharedPointer<QJsonObject>::create();
-    const auto syncPdm=QSharedPointer<std::function<void(QString,QString)>>::create();
+    const auto syncPdm=QSharedPointer<std::function<void(QString,QString,QString,QString)>>::create();
     const auto syncDrive=QSharedPointer<std::function<void(QString)>>::create();
     const auto loadControls=[=](const QJsonObject &controls){
         *storedControls=controls;
         const auto pdm=controls.value("pdm").toObject();
-        if(*syncPdm)(*syncPdm)(pdm.value("pdmInstalled").toString(),pdm.value("moduleKeypad").toString());
+        if(*syncPdm)(*syncPdm)(pdm.value("pdmInstalled").toString(),pdm.value("moduleKeypad").toString(),pdm.value("canKeypad1Type").toString(),pdm.value("canKeypad2Type").toString());
         if(*syncDrive)(*syncDrive)(controls.value("protocols").toObject().value("protoDrive").toString());
         for(auto window:*drafts)if(window){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->loadProject(controls);
@@ -5031,12 +5031,32 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     addGroup(tuningRoot,logCategory);
     const auto pdmRoots=QSharedPointer<QList<QTreeWidgetItem*>>::create();
     const auto canKeys=QSharedPointer<QList<QTreeWidgetItem*>>::create();
-    *syncPdm=[=](QString installed,QString keypad){
+    const auto syncPadPages=[=](int index,QString model){
+        if(index>=canKeys->size())return;
+        auto *root=canKeys->at(index);
+        if(root->data(0,Qt::UserRole+10).toInt()!=9+index)return;
+        if(root->data(0,Qt::UserRole+11).toString()==model)return;
+        root->setData(0,Qt::UserRole+11,model);
+        if(tuneTree->currentItem() && tuneTree->currentItem()->parent()==root)tuneTree->setCurrentItem(root);
+        while(root->childCount())delete root->takeChild(0);
+        const bool race=model=="Blink Marine Racepad",pkp=model=="Blink Marine PKP-3500-SI-MT";
+        const int buttons=race?12:pkp?15:qBound(0,model.section(' ',-1).toInt(),15);
+        const int encoders=race?4:pkp?2:0;
+        const int base=12+19*index;
+        for(int i=0;i<buttons;++i)pdmLink(root,QString("Button %1").arg(i+1),base+i);
+        for(int i=0;i<encoders;++i)pdmLink(root,QString("Encoder %1").arg(i+1),base+15+i);
+        auto font=root->font(0);font.setBold(buttons>0);root->setFont(0,font);
+    };
+    *syncPdm=[=](QString installed,QString keypad,QString first,QString second){
         const int count=installed=="twoPdm"?2:installed=="true"?1:0;
         const int keys=keypad=="twoKeypads"?2:keypad=="installed"?1:0;
-        if(pdmRoots->size()==count && canKeys->size()==(keys?keys+1:0))return;
+        if(pdmRoots->size()==count && canKeys->size()==(keys?keys+1:0)){
+            if(keys)syncPadPages(0,first);
+            if(keys==2)syncPadPages(1,second);
+            return;
+        }
         auto *current=tuneTree->currentItem();
-        if(current && (pdmRoots->contains(current) || pdmRoots->contains(current->parent()) || canKeys->contains(current)))
+        if(current && (pdmRoots->contains(current) || pdmRoots->contains(current->parent()) || canKeys->contains(current) || canKeys->contains(current->parent())))
             tuneTree->setCurrentItem(canRoot->child(1));
         if(auto *window=drafts->value("pdm").data()){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->selectPage(0);
@@ -5057,6 +5077,7 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
         for(int i=0;i<keys;++i){
             pdmLink(canRoot,QString("Keypad %1 settings").arg(i+1),9+i);
             canKeys->append(canRoot->child(canRoot->childCount()-1));
+            syncPadPages(i,i?second:first);
         }
         if(keys){
             pdmLink(canRoot,"Keypad Setup",11);
@@ -5138,13 +5159,14 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
         if(entry==preferencesEntry){panelOptions->trigger();return;}
         if(entry==consoleUpdate){checkUpdates->trigger();return;}
         if(entry==manualUpdate && ecuSelection->proteus()){openFirmware->trigger();return;}
-        if(entry==tuneStart || (!entry->childCount() && !ecuSelection->proteus())){
+        const bool folder=entry->childCount() && entry->data(0,Qt::UserRole+9).toString()!="pdm";
+        if(entry==tuneStart || (!folder && !ecuSelection->proteus())){
             if(firmwarePage->isVisible())
                 if(auto *page=qobject_cast<QMdiSubWindow*>(firmwarePage->parentWidget()))page->hide();
             refreshStart();home->show();home->raise();homeChoice->setFocus();return;
         }
-        if(!entry->childCount())home->hide();
-        if(entry->childCount()){entry->setExpanded(!entry->isExpanded());return;}
+        if(!folder)home->hide();
+        if(folder){entry->setExpanded(!entry->isExpanded());return;}
         if(entry->parent()==canToolsRoot){
             canTools->setCurrentIndex(canToolsRoot->indexOfChild(entry));
             showTool(canToolsWindow);return;
@@ -5157,7 +5179,12 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
                 if(draftId=="pdm"){
                     auto *installed=editor->findChild<QComboBox*>("f4_pdmInstalled");
                     auto *keys=editor->findChild<QComboBox*>("f4_moduleKeypad");
-                    auto update=[=]{(*syncPdm)(installed->currentData().toString(),keys->currentData().toString());};
+                    auto *first=editor->findChild<QComboBox*>("f4_canKeypad1Type");
+                    auto *second=editor->findChild<QComboBox*>("f4_canKeypad2Type");
+                    auto update=[=]{(*syncPdm)(installed->currentData().toString(),keys->currentData().toString(),
+                                              first->currentData().toString(),second->currentData().toString());};
+                    connect(first,&QComboBox::currentIndexChanged,tuneTree,update);
+                    connect(second,&QComboBox::currentIndexChanged,tuneTree,update);
                     connect(installed,&QComboBox::currentIndexChanged,tuneTree,update);
                     connect(keys,&QComboBox::currentIndexChanged,tuneTree,update);
                 }

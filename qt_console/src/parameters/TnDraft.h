@@ -530,12 +530,8 @@ class TnDraft final : public QWidget {
         for(int i=1;i<=2;++i){
             const auto prefix=QString("canKeypad%1").arg(i);
             Group keypad{"pdmCanKeys"+QString::number(i),QString("Keypad %1 settings|Teclado %1|Tastenfeld %1").arg(i),{
-                choice(prefix+"Type","Keypad|Teclado|Tastenfeld",{"false","Blink Marine 4","Blink Marine 6","Blink Marine 8","Blink Marine 12","Blink Marine 15"})
+                choice(prefix+"Type","Keypad|Teclado|Tastenfeld",{"false","Blink Marine 4","Blink Marine 6","Blink Marine 8","Blink Marine 12","Blink Marine 15","Blink Marine Racepad","Blink Marine PKP-3500-SI-MT"})
             }};
-            for(auto f:buttons.fields){
-                f.key.replace(0,3,prefix);
-                keypad.fields.append(f);
-            }
             result.append(keypad);
         }
         result.append(Group{"pdmCanSetup","Keypad Setup|Configuração do teclado|Tastenfeld einrichten",{
@@ -550,6 +546,30 @@ class TnDraft final : public QWidget {
             choice("canKeysProtocol","Keypad Protocol|Protocolo do teclado|Tastenfeldprotokoll",{"J1939","CANOpen"}),
             number("canKeysId","Current CANOpen ID|ID CANopen atual|Aktuelle CANopen-ID",127,"ID",1)
         }});
+        // Keep the existing button keys for both keypads.
+        for(int pad=1;pad<=2;++pad){
+            const auto prefix=QString("canKeypad%1").arg(pad);
+            for(int i=1;i<=15;++i){
+                const auto k=prefix+"Button"+QString::number(i);
+                Group page{"pdmPad"+k,QString("Button %1|Botão %1|Taste %1").arg(i),{
+                    number(k+"Description","Description|Descrição|Beschreibung",0),
+                    choice(k+"Mode","Steps|Posições|Stufen",{"false","momentaryPdm","2","3","4","5","6","dual3","dualHold","dual4"}),
+                    choice(k+"Keep","Keep state|Manter estado|Zustand speichern",{"false","true"}),
+                    choice(k+"Led","LED",{"false","greenPdm","orangePdm","redPdm","Blue","Yellow","Cyan","Purple"})
+                }};
+                result.append(page);
+            }
+            for(int i=1;i<=4;++i){
+                const auto k=prefix+"Encoder"+QString::number(i);
+                result.append(Group{"pdmPad"+k,QString("Encoder %1|Encoder %1|Drehgeber %1").arg(i),{
+                    number(k+"Description","Description|Descrição|Beschreibung",0),
+                    choice(k+"Type","Encoder Type|Tipo de encoder|Drehgebertyp",{"Not used by this ECU","Rotary Encoder"}),
+                    number(k+"Steps","Steps|Posições|Stufen",65535),
+                    choice(k+"Pattern","LED Pattern|Padrão LED|LED-Muster",{"Single LED","Bar graph","One+First/Last"}),
+                    number(k+"Offset","LED Offset|Desvio LED|LED-Versatz",65535,"",-65535)
+                }});
+            }
+        }
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             const int count=kind=="obd"?1:kind=="rx"?36:10;
             for(int i=1;i<=count;++i){
@@ -678,7 +698,7 @@ class TnDraft final : public QWidget {
             auto *box=c.choice=new QComboBox;
             const bool module=key.startsWith("module") || key.startsWith("legacy") || key=="pdmInstalled" || key=="pdmBus";
             const bool proto=key.startsWith("proto");
-            if(!module && !proto && !key.startsWith("sg") && !key.startsWith("canKeys"))box->addItem(QString::fromUtf8("—"),QString());
+            if(!key.startsWith("canKeypad") && !module && !proto && !key.startsWith("sg") && !key.startsWith("canKeys"))box->addItem(QString::fromUtf8("—"),QString());
             auto choices=f.options;
             if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
             for(const auto &v:choices){
@@ -711,6 +731,20 @@ class TnDraft final : public QWidget {
                 if((key=="canKeysColor" || key=="canKeysShow") && v=="OFF")label=tr3("Off|Desligado|Aus");
                 if(key=="canKeysShow" && v=="LED show")label=tr3("Led show|Sequência de LEDs|LED-Sequenz");
                 if(key=="canKeysShow" && v=="FLASH")label="Flash";
+                if(key.startsWith("canKeypad")){
+                    if(v.startsWith("Blink Marine ")){
+                        const auto model=v.mid(13);
+                        label="Blink Marine, "+model+(model.toInt()?tr3("-buttons| botões| Tasten"):QString());
+                    }
+                    if(v=="false" && key.endsWith("Type"))label=tr3("Not used|Não utilizado|Nicht verwendet");
+                    if(key.endsWith("Mode")){
+                        if(v=="false")label=tr3("Not used / Used by other ECU/PDM|Não usado / Usado por outra ECU ou PDM|Nicht verwendet / Andere ECU oder PDM");
+                        if(v.toInt())label=v+tr3(" positions| posições| Positionen");
+                        if(v=="dual3")label=tr3("3 positions, 2 functions (off-func1-func2)|3 posições, 2 funções (desligado-F1-F2)|3 Positionen, 2 Funktionen (aus-F1-F2)");
+                        if(v=="dualHold")label=tr3("3 positions, 2 functions (hold for second function)|3 posições, 2 funções (manter premido para a segunda)|3 Positionen, 2 Funktionen (halten für zweite Funktion)");
+                        if(v=="dual4")label=tr3("4 positions, 2 functions (off-func1-func2-both)|4 posições, 2 funções (desligado-F1-F2-ambas)|4 Positionen, 2 Funktionen (aus-F1-F2-beide)");
+                    }
+                }
                 box->addItem(label,v);
             }
             if(key.startsWith("canKeys")){
@@ -745,6 +779,8 @@ class TnDraft final : public QWidget {
             }
             line->setMaxLength(20);
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
+            if(key.endsWith("Description")){line->setMaxLength(128);line->setPlaceholderText("");line->setToolTip(tr3(f.label));}
+            if(key.startsWith("canKeypad") && key.contains("Encoder") && !key.endsWith("Description"))line->setPlaceholderText("0");
             if(key=="protoVin"){line->setMaxLength(17);line->setToolTip("VIN • 17 • A-Z / 0-9");}
             if(key.startsWith("rx") && key.endsWith("Timeout"))line->setToolTip("0 – 65.535 s");
 
@@ -852,7 +888,8 @@ class TnDraft final : public QWidget {
         auto *body=new QWidget;
         auto *layout=new QVBoxLayout(body);
         layout->setContentsMargins(6,5,6,6);
-        const bool modules=g.id=="pdmModules";
+        const bool pad=g.id.startsWith("pdmPad") || g.id.startsWith("pdmCanKeys");
+        const bool modules=g.id=="pdmModules" || pad;
         const bool speed=g.id.startsWith("gear");
         QGroupBox *panel=(modules || speed)?new ModuleFrame(tr3(g.title)):new QGroupBox(tr3(g.title));
         auto *form=new QFormLayout(panel);
@@ -867,14 +904,15 @@ class TnDraft final : public QWidget {
             scroll->setFrameShape(QFrame::NoFrame);
             layout->setContentsMargins(5,1,20,6);layout->setSpacing(6);
             form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(4);
-            auto *heading=new QLabel(tr3(g.title));heading->setObjectName("modulesHeading");
+            auto *heading=new QLabel(tr3(g.title));heading->setObjectName(pad?"keyHeading":"modulesHeading");
             heading->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;background:black;");
             layout->insertWidget(0,heading);
             body->setObjectName("moduleBody");
-            panel->setTitle(tr3("Bus Settings|Barramento|Bus-Einstellungen"));
+            if(pad)panel->setTitle(tr3(g.title)+(g.id.startsWith("pdmPad")?tr3(" settings| • Definições| Einstellungen"):QString()));
+            else panel->setTitle(tr3("Bus Settings|Barramento|Bus-Einstellungen"));
             body->setStyleSheet("#moduleBody{background:black;} QGroupBox{border:0;margin:0;padding:0;background:transparent;}"
                 "QWidget{font:9pt 'Segoe UI';background:transparent;color:white;}"
-                "QComboBox{background:#eee;color:#171719;min-height:17px;border:1px solid #87878b;border-radius:2px;padding:0 3px;}"
+                "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:17px;border:1px solid #87878b;border-radius:2px;padding:0 3px;}"
                 "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
         }
         for(const auto &f:g.fields){
@@ -895,7 +933,7 @@ class TnDraft final : public QWidget {
                     form->addRow(title,row);
                 }else if(combined || modules){
                     auto *label=new QWidget;
-                    label->setFixedWidth(modules || speed?169:205);
+                    label->setFixedWidth(pad?115:modules || speed?169:205);
                     auto *row=new QHBoxLayout(label);row->setContentsMargins(0,0,0,0);
                     row->addWidget(new QLabel(title),1);
                     auto *help=new QToolButton;help->setText("?");help->setFixedSize(18,19);
@@ -904,13 +942,14 @@ class TnDraft final : public QWidget {
                     if(f.key=="protoOffset")hint=tr3("Added to every CAN ID. Example: 0x028 + 2 = 0x02A.|Soma-se a cada ID CAN. Exemplo: 0x028 + 2 = 0x02A.|Wird zu jeder CAN-ID addiert. Beispiel: 0x028 + 2 = 0x02A.");
                     else if(f.key=="protoVin")hint="VIN • 17 • A-Z / 0-9";
                     else if(f.options.contains("CAN 1"))hint=tr3("Select the CAN channel used by this device or protocol.|Escolha o canal CAN do dispositivo ou protocolo.|CAN-Kanal für Gerät oder Protokoll wählen.");
+                    else if(pad)hint=title+" • "+tr3(g.title);
                     else if(modules)hint=tr3("Mark as installed only if present on the selected bus.|Marque como instalado se estiver no barramento escolhido.|Nur bei Anschluss an den gewählten Bus aktivieren.");
                     help->setToolTip(hint);
                     connect(help,&QToolButton::clicked,help,[help,hint]{QToolTip::showText(help->mapToGlobal(QPoint(0,18)),hint,help);});
                     row->addWidget(help);
                     w->setFixedWidth(f.options.size()>6 || f.key=="protoShifter"?355:175);
                     if(modules){
-                        const int width=f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
+                        const int width=pad?(f.options.isEmpty()?100:185):f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
                         w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
                     }
                     if(f.key=="protoDrive" || f.key=="protoModel")w->setFixedWidth(460);
@@ -1192,14 +1231,15 @@ class TnDraft final : public QWidget {
             connect(air,&QComboBox::currentIndexChanged,panel,refresh);
             connect(count,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
-        if(g.id.startsWith("pdmCanKeys")){
-            auto *type=cells.value(g.fields.first().key).choice;
-            auto refresh=[this,type,form,g]{
-                int count=type->currentData().toString().section(' ',-1).toInt();
-                for(int i=1;i<g.fields.size();++i)
-                    form->setRowVisible(cells.value(g.fields.at(i).key).choice,(i-1)/3<count);
+        if(g.id.startsWith("pdmPad") && g.id.contains("Button")){
+            auto *mode=cells.value(g.fields.at(1).key).choice;
+            auto *keep=cells.value(g.fields.at(2).key).choice;
+            auto *led=cells.value(g.fields.at(3).key).choice;
+            auto refresh=[=]{
+                form->setRowVisible(keep,mode->currentIndex()>1);
+                form->setRowVisible(led,mode->currentIndex()>0);
             };
-            connect(type,&QComboBox::currentIndexChanged,panel,refresh);refresh();
+            connect(mode,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
         if(g.id=="gearCalculation"){
             auto *mode=cells.value("sgMode").choice;
@@ -1230,6 +1270,7 @@ class TnDraft final : public QWidget {
         }else tabs->addTab(scroll,tr3(g.title));
     }
     static bool valid(const Field &spec,const QJsonValue &v){
+        if(spec.key.endsWith("Description"))return v.isString() && v.toString().size()<=128;
         if(spec.key=="protoVin"){
             const auto vin=v.toString();
             for(auto ch:vin)if(!QString("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").contains(ch))return false;
@@ -1550,6 +1591,7 @@ public:
                 auto str=c.number->text().trimmed();
                 if(str.isEmpty())continue;
                 if(it.key().startsWith("canKeys") && str==c.number->property("keypadDefault").toString())continue;
+                if(it.key().endsWith("Description")){values.insert(it.key(),c.number->text());continue;}
                 if(it.key()=="protoVin"){
                     value=str.toUpper();
                     if(!valid(c.spec,value)){error=invalid(it.key());return {};}
@@ -1586,7 +1628,7 @@ public:
         for(auto it=cells.cbegin();it!=cells.cend();++it){
             auto &c=it.value();auto v=values.value(it.key());
             if(c.number){
-                if(it.key()=="protoVin"){c.number->setText(v.toString());continue;}
+                if(it.key()=="protoVin" || it.key().endsWith("Description")){c.number->setText(v.toString());continue;}
                 if(it.key().startsWith("canKeys")){
                     c.number->setText(v.isUndefined()?c.number->property("keypadDefault").toString():
                         it.key()=="canKeysId"?"0x"+QString::number(v.toInt(),16).toUpper():QString::number(v.toInt()));
