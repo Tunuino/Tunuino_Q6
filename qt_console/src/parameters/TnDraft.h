@@ -498,13 +498,17 @@ class TnDraft final : public QWidget {
             choice("pdmForce","Force one output to ECU Supply|Forçar uma saída para alimentar a ECU|ECU-Versorgung erzwingen",{"true","false"}),
             choice("pdmConstant","Constant on mode|Sempre ligado|Dauerbetrieb",{"false","true"}),
             choice("pdmLowPower","Low Power Mode|Modo de baixo consumo|Energiesparmodus",{"false","wakeInputs"}),
-            number("pdmSleep","Enter low power mode after (s)|Entrar após (s)|Wartezeit (s)",65535),
+            choice("pdmSleepPreset","Enter low power mode after|Entrar após|Energiesparmodus nach",
+                {"1 hour","12 hours","1 day","2 days","Custom time","10 seconds (testing only)"}),
+            number("pdmSleep","Low power mode delay (s)|Atraso (s)|Verzögerung (s)",65535),
+            choice("pdmSleep5V","Turn on 5V in LPM|Ativar 5 V em baixo consumo|5 V im Energiesparmodus",{"false","true"}),
+            choice("pdmSleepAlways","Turn on always on outputs in LPM|Ativar saídas permanentes|Dauerausgänge im Energiesparmodus",{"false","true"}),
             choice("pdmRate","PDM CAN Bitrate|Velocidade CAN do PDM|PDM-CAN-Bitrate",{"500kbps","1Mbps"}),
             choice("pdmId","PDM ID|ID do PDM|PDM-ID",{"PDM 1 (default)","PDM 2"})
         }};
         for(int i=0;i<settings.fields.size();++i)
             settings.fields[i].frameTitle=i<4?"PDM General Settings|Definições gerais PDM|Allgemeine PDM-Einstellungen":
-                i<6?"PDM Low Power Mode|Baixo consumo PDM|PDM-Energiesparmodus":"CAN Settings|Definições CAN|CAN-Einstellungen";
+                i<9?"PDM Low Power Mode|Baixo consumo PDM|PDM-Energiesparmodus":"CAN Settings|Definições CAN|CAN-Einstellungen";
         result.append(settings);
         result.append(Group{"pdmKeys","Keypad settings|Definições do teclado|Tastenfeld-Einstellungen",{
             choice("pdmKeypad","PDM keypad|Teclado do PDM|PDM-Tastenfeld",{"false","Grayhill 15 • CANopen"}),
@@ -1558,6 +1562,7 @@ class TnDraft final : public QWidget {
                value=="RPM limit, enable GP limiter";
     }
     static bool valid(const Field &spec,const QJsonValue &v){
+        if(spec.key.startsWith("pdmView") && spec.key.endsWith("Byte") && v.toDouble()>7 && v.toDouble()<100)return false;
         if(spec.key.endsWith("Description"))return v.isString() && v.toString().size()<=128;
         if(spec.key=="protoVin"){
             const auto vin=v.toString();

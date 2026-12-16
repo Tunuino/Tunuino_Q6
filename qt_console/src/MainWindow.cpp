@@ -5224,16 +5224,16 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
             }
             if(draftId=="rx" || draftId=="tx" || draftId=="wheel" || draftId=="dsg" || draftId=="dct" || draftId=="hp8"){
                 draft->setWindowTitle(entry->text(0));
+                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
+                    editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
+            }
+            if(draftId=="pdm"){
+                draft->setWindowTitle(entry->text(0));
                 if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget())){
                     const auto view=entry->data(0,Qt::UserRole+12).toString();
                     if(view.isEmpty())editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
                     else editor->selectPdmView(view);
                 }
-            }
-            if(draftId=="pdm"){
-                draft->setWindowTitle(entry->text(0));
-                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
-                    editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
             }
             showTool(draft.data());
             return;
