@@ -570,70 +570,151 @@ class TnDraft final : public QWidget {
             "Boost target switch (use table 2)",
             "Boost target switch (use table 3)",
             "Brake pedal/stop light active",
-            "Chassis SPORT mode",
+            "CAN, Disable TX",
+            "Chassis SPORT MODE",
             "Clutch switch",
+            "Counter 1 down",
+            "Counter 1 reset",
+            "Counter 1 up",
+            "Counter 2 down",
+            "Counter 2 reset",
+            "Counter 2 up",
+            "Counter 3 down",
+            "Counter 3 reset",
+            "Counter 3 up",
+            "Counter 4 down",
+            "Counter 4 reset",
+            "Counter 4 up",
+            "Counter 5 down",
+            "Counter 5 reset",
+            "Counter 5 up",
+            "Counter 6 down",
+            "Counter 6 reset",
+            "Counter 6 up",
             "Cruise control, Abort",
             "Cruise control, Accelerate",
             "Cruise control, Decelerate",
-            "Cruise control, enable switch",
+            "Cruise control, Enable Switch",
             "Cruise control, Resume",
             "Cruise control, Set",
-            "DCT drivelogic DOWN",
-            "DCT drivelogic UP",
-            "Disable traction control",
-            "EGT power cut, enable",
-            "Electric waterpump override",
+            "DCT Drivelogic DOWN",
+            "DCT Drivelogic UP",
+            "Direct ECU Output control 1",
+            "Direct ECU Output control 2",
+            "Direct ECU Output control 3",
+            "Direct ECU Output control 4",
+            "Edge-Triggered Pulse output 1 trigger input",
+            "Edge-Triggered Pulse output 2 trigger input",
+            "Edge-Triggered Pulse output 3 trigger input",
+            "Edge-Triggered Pulse output 4 trigger input",
+            "EGT Power Cut, Enable",
+            "Electric Waterpump Override",
             "Engine runtime+max reset",
-            "Error codes, clear all codes",
-            "FAN + Electric waterpump override input",
-            "Fan override",
-            "Fuel adaptation, enable adaptation",
+            "Error codes, Clear all codes",
+            "External Lambda 1, Error",
+            "External Lambda 1, Valid",
+            "External Lambda 2, Error",
+            "External Lambda 2, Valid",
+            "Extra fuel 1 table activation switch",
+            "Extra fuel 2 table activation switch",
+            "Extra fuel 3 table activation switch",
+            "Extra fuel/ign table activation switch (all selected tables)",
+            "Extra ignition 1 table activation switch",
+            "Extra ignition 2 table activation switch",
+            "Extra ignition 3 table activation switch",
+            "Fan + Electric Waterpump Override",
+            "Fan Override",
+            "Fuel Adaptation, Enable Adaptation",
             "Fuel Pump Override",
             "Idle control disable",
             "Ignition key",
-            "Ignition trim table, reset",
-            "Launch control switch, enable stage",
-            "Lean power cut, enable",
+            "Ignition Trim Table, Reset",
+            "Launch control switch, enable stage 1",
+            "Launch control switch, enable stage 2",
+            "Launch control switch, enable stage 3",
+            "Lean Power Cut, Enable",
             "Logging, reset and start new file",
             "Logging, run",
-            "Neutral switch",
+            "MDash page/reset CEL (hold)",
             "Nitrous enable switch",
-            "Nitrous purge",
+            "Nitrous purge input",
+            "Nitrous stage 1 activate",
+            "Nitrous stage 2 activate",
+            "Nitrous stage 3 activate",
+            "Nitrous stage 4 activate",
+            "Nitrous stage 5 activate",
+            "Nitrous stage 6 activate",
             "Nitrous timer run",
             "Overrun fuel cut disable",
             "Power management system disable",
             "Power management system enable",
             "Rolling launch control switch",
-            "RPM limit, enable GP limiter",
+            "RPM limit, enable GP limiter 1",
+            "RPM limit, enable GP limiter 2",
+            "RPM limit, enable GP limiter 3",
             "RPM limit, use secondary limit RPM",
             "RPM limit, use secondary mode",
+            "SENT Protocol Input 1",
+            "SENT Protocol Input 2",
             "Shiftcut",
-            "Shiftcut enable",
-            "speed limit reset",
+            "Shiftcut Enable",
+            "Speed limit 1 enable/set",
+            "Speed limit 2 enable/set",
+            "Speed limit 3 enable/set",
+            "Speed limit reset",
             "Starter motor input",
             "Stop engine/prevent start",
-            "Throttle blip enable",
-            "Throttle blip trigger",
-            "Transbrake bump/creep button",
-            "Transbrake hold button",
+            "Tachometer/Speedometer, show monitor value 1",
+            "Tachometer/Speedometer, show monitor value 2",
+            "Tachometer/Speedometer, show monitor value 3",
+            "Throttle Blip Enable",
+            "Throttle Blip Trigger",
+            "Time After Launch/N2O Timer Hold",
+            "Timer 1 hold",
+            "Timer 1 start",
+            "Timer 1 stop/reset",
+            "Timer 2 hold",
+            "Timer 2 start",
+            "Timer 2 stop/reset",
+            "Timer 3 hold",
+            "Timer 3 start",
+            "Timer 3 stop/reset",
+            "Timer 4 start",
+            "Timer 4 stop/reset",
+            "Timer 5 start",
+            "Timer 5 stop/reset",
+            "Timer 6 start",
+            "Timer 6 stop/reset",
+            "Traction control, Disable",
+            "Transbrake bump/creep button (Auto/8HP/Liberty)",
+            "Transbrake hold button (Auto/8HP/Liberty)",
             "Transmission Clutchkick/burnout mode (8HP)",
-            "Transmission Converter Slip Request",
-            "Transmission DOWN shift",
-            "Transmission DRIVE switch",
-            "Transmission Gear 1 lockout",
-            "Transmission MANUAL switch",
+            "Transmission Converter Slip Request (8HP)",
+            "Transmission DOWN shift (Auto/Seq/8HP/DCT/DSG/TCU/Liberty ctrl)",
+            "Transmission DRIVE switch (8HP)",
+            "Transmission Gear 1 lockout (8HP)",
+            "Transmission MANUAL switch (8HP/Liberty)",
             "Transmission Mode Switch M/D (DCT/DSG)",
-            "Transmission Neutral Switch",
-            "Transmission PARK switch",
-            "Transmission Reverse Switch",
-            "Transmission UP shift",
+            "Transmission Neutral switch (8HP/DCT/DSG/Liberty)",
+            "Transmission PARK switch (8HP)",
+            "Transmission Reverse switch (8HP/DCT/DSG)",
+            "Transmission UP shift (Auto/Seq/8HP/DCT/DSG/TCU/Liberty ctrl)",
             "Tripmeter, reset",
-            "Tripmeter, use Tripmeter 2/ fuel used 2",
+            "Tripmeter, use Tripmeter 2/Fuel used 2",
+            "User Cut Table 1, enable",
+            "User Cut Table 2, enable",
+            "User PID 1 enable control",
+            "User PID 2 enable control",
+            "User PID 3 enable control",
+            "User PID 4 enable control",
             "Virtual fuel tank Decrease",
-            "Virtual fuel tank Increase",
-            "Virtual fuel tank reset level",
-            "Water/Methanol injection, enable",
-            "Wheel setup (use setup 2 when active)",
+            "Virtual fuel tank Increaase",
+            "Virtual fuel tank reset level/Reset fuel used",
+            "Water/Methanol Injection, enable",
+            "Water/Methanol Injection, low level sensor",
+            "Wheel setup, use setup 2 when active",
+            "Wheel setup, use setup 3 when active",
+            "Wheel setup, use setup 4 when active",
             "WIFI, enable"
         };
         const QStringList userColors{"false","Off","redPdm","greenPdm","Blue","Yellow","Cyan","Purple"};
@@ -853,7 +934,7 @@ class TnDraft final : public QWidget {
                 // A former orange selection can still be displayed and saved.
                 if(auto *list=qobject_cast<QListView*>(box->view()))list->setRowHidden(box->findData("orangePdm"),true);
             }
-            if(key.startsWith("canKeypad") && key.contains("Function")){
+            if(keypadFunction(key)){
                 box->setEditable(true);
                 box->setInsertPolicy(QComboBox::NoInsert);
                 auto *search=box->completer();
@@ -1404,6 +1485,53 @@ class TnDraft final : public QWidget {
             delete scroll;
         }else tabs->addTab(scroll,tr3(g.title));
     }
+    static bool keypadFunction(const QString &key){
+        return key.startsWith("canKeypad") && (key.endsWith("Function") || key.endsWith("Function2"));
+    }
+    // Old drafts used display strings as identifiers. Never guess a stage or limiter.
+    static QString functionName(const QString &value){
+        static const QMap<QString,QString> renamed{
+            {"Chassis SPORT mode","Chassis SPORT MODE"},
+            {"Cruise control, enable switch","Cruise control, Enable Switch"},
+            {"DCT drivelogic DOWN","DCT Drivelogic DOWN"},
+            {"DCT drivelogic UP","DCT Drivelogic UP"},
+            {"EGT power cut, enable","EGT Power Cut, Enable"},
+            {"Electric waterpump override","Electric Waterpump Override"},
+            {"Error codes, clear all codes","Error codes, Clear all codes"},
+            {"FAN + Electric waterpump override input","Fan + Electric Waterpump Override"},
+            {"Fan override","Fan Override"},
+            {"Fuel adaptation, enable adaptation","Fuel Adaptation, Enable Adaptation"},
+            {"Ignition trim table, reset","Ignition Trim Table, Reset"},
+            {"Lean power cut, enable","Lean Power Cut, Enable"},
+            {"Nitrous purge","Nitrous purge input"},
+            {"Shiftcut enable","Shiftcut Enable"},
+            {"speed limit reset","Speed limit reset"},
+            {"Throttle blip enable","Throttle Blip Enable"},
+            {"Throttle blip trigger","Throttle Blip Trigger"},
+            {"Disable traction control","Traction control, Disable"},
+            {"Transbrake bump/creep button","Transbrake bump/creep button (Auto/8HP/Liberty)"},
+            {"Transbrake hold button","Transbrake hold button (Auto/8HP/Liberty)"},
+            {"Transmission Converter Slip Request","Transmission Converter Slip Request (8HP)"},
+            {"Transmission DOWN shift","Transmission DOWN shift (Auto/Seq/8HP/DCT/DSG/TCU/Liberty ctrl)"},
+            {"Transmission DRIVE switch","Transmission DRIVE switch (8HP)"},
+            {"Transmission Gear 1 lockout","Transmission Gear 1 lockout (8HP)"},
+            {"Transmission MANUAL switch","Transmission MANUAL switch (8HP/Liberty)"},
+            {"Transmission Neutral Switch","Transmission Neutral switch (8HP/DCT/DSG/Liberty)"},
+            {"Transmission PARK switch","Transmission PARK switch (8HP)"},
+            {"Transmission Reverse Switch","Transmission Reverse switch (8HP/DCT/DSG)"},
+            {"Transmission UP shift","Transmission UP shift (Auto/Seq/8HP/DCT/DSG/TCU/Liberty ctrl)"},
+            {"Tripmeter, use Tripmeter 2/ fuel used 2","Tripmeter, use Tripmeter 2/Fuel used 2"},
+            {"Virtual fuel tank Increase","Virtual fuel tank Increaase"},
+            {"Virtual fuel tank reset level","Virtual fuel tank reset level/Reset fuel used"},
+            {"Water/Methanol injection, enable","Water/Methanol Injection, enable"},
+            {"Wheel setup (use setup 2 when active)","Wheel setup, use setup 2 when active"}
+        };
+        return renamed.value(value,value);
+    }
+    static bool legacyFunction(const QString &value){
+        return value=="Neutral switch" || value=="Launch control switch, enable stage" ||
+               value=="RPM limit, enable GP limiter";
+    }
     static bool valid(const Field &spec,const QJsonValue &v){
         if(spec.key.endsWith("Description"))return v.isString() && v.toString().size()<=128;
         if(spec.key=="protoVin"){
@@ -1411,6 +1539,8 @@ class TnDraft final : public QWidget {
             for(auto ch:vin)if(!QString("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").contains(ch))return false;
             return vin.size()==17;
         }
+        if(keypadFunction(spec.key))
+            return v.isString() && (legacyFunction(v.toString()) || spec.options.contains(functionName(v.toString())));
         if(!spec.options.isEmpty())return v.isString() && spec.options.contains(v.toString());
         if(!v.isDouble())return false;
         const double n=v.toDouble();
@@ -1773,6 +1903,18 @@ public:
                 c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble()/(seconds?1000.:1.),'f',seconds?3:c.spec.decimals));
             }
             else {
+                if(keypadFunction(it.key())){
+                    auto *box=c.choice;
+                    const int count=c.spec.options.size();
+                    if(box->count()>count)box->removeItem(count);
+                    if(v.isString()){
+                        v=functionName(v.toString());
+                        if(legacyFunction(v.toString())){
+                            box->addItem(v.toString(),v.toString());
+                            if(auto *list=qobject_cast<QListView*>(box->view()))list->setRowHidden(count,true);
+                        }
+                    }
+                }
                 c.choice->setProperty("explicitDefault",!v.isUndefined());
                 c.choice->setCurrentIndex(v.isUndefined()?c.choice->property("initialIndex").toInt():c.choice->findData(v.toString()));
                 if(c.choice->isEditable())c.choice->setEditText(c.choice->itemText(c.choice->currentIndex()));

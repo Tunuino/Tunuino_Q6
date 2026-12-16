@@ -451,8 +451,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 CHECK(keepState->isHidden() && color2->count()==8);
                 steps->setCurrentIndex(8+pad);
                 CHECK(!keepState->isHidden() && secondFn->isVisibleTo(tabs->currentWidget()));
-                firstFn->setCurrentIndex(firstFn->findData("Fan override"));
-                secondFn->setCurrentIndex(secondFn->findData("Boost Control Enable"));
+                for(auto *fn:{firstFn,secondFn}){
+                    CHECK(fn->count()==167);
+                    CHECK(fn->itemData(0).toString()=="No direct function");
+                    CHECK(fn->itemData(24).toString()=="Counter 1 down");
+                    CHECK(fn->itemData(82).toString()=="Launch control switch, enable stage 3");
+                    CHECK(fn->itemData(102).toString()=="RPM limit, enable GP limiter 3");
+                    CHECK(fn->itemData(166).toString()=="WIFI, enable");
+                    for(int i=0;i<fn->count();++i)CHECK(fn->findData(fn->itemData(i))==i);
+                }
+                firstFn->setCurrentIndex(firstFn->findData("Fan Override"));
+                secondFn->setCurrentIndex(secondFn->findData("Timer 6 stop/reset"));
                 color2->setCurrentIndex(color2->findData("Cyan"));
                 steps->setCurrentIndex(0);
                 CHECK(!color2->isVisibleTo(tabs->currentWidget()));
@@ -466,15 +475,23 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             const auto both=editor->snapshot(error);
             CHECK(!both.isEmpty() && editor->restore(empty,error));
             CHECK(indexTree->topLevelItemCount()==15 && can->childCount()==7);
+            auto oldButtons=both.value("values").toObject();
+            oldButtons.insert("canKeypad1Button1Function","Fan override");
+            oldButtons.insert("canKeypad2Button1Function2","RPM limit, enable GP limiter");
+            editor->loadProject(QJsonObject{{"pdm",oldButtons}});
+            const auto migrated=editor->snapshot(error).value("values").toObject();
+            CHECK(migrated.value("canKeypad1Button1Function").toString()=="Fan Override");
+            CHECK(migrated.value("canKeypad2Button1Function2").toString()=="RPM limit, enable GP limiter");
             editor->loadProject(QJsonObject{{"pdm",both.value("values")}});
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Function2")->count()==167);
             CHECK(indexTree->topLevelItemCount()==17 && can->childCount()==10);
             CHECK(supply->currentIndex()==1 && type->currentIndex()==2);
             CHECK(can->child(7)->childCount()==0 && can->child(8)->childCount()==6);
             CHECK(editor->findChild<QLineEdit*>("f4_canKeypad2Button1Description")->text()=="Test 1");
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Mode")->currentIndex()==8);
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Mode")->currentIndex()==9);
-            CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Function")->currentData().toString()=="Fan override");
-            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Function2")->currentData().toString()=="Boost Control Enable");
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Function")->currentData().toString()=="Fan Override");
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Function2")->currentData().toString()=="Timer 6 stop/reset");
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Led2")->currentData().toString()=="Cyan");
             CHECK(keyModel->currentData().toString()=="Racepad PKP-3500-SI-MT");
             CHECK(keyShow->currentData().toString()=="LED show");
