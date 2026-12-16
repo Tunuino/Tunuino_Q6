@@ -357,12 +357,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *installed=editor->findChild<QComboBox*>("f4_pdmInstalled");
             CHECK(installed && installed->currentData().toString()=="false");
             installed->setCurrentIndex(installed->findData("true"));
-            auto *pdm=indexTree->topLevelItem(15);
-            CHECK(pdm && pdm->text(0)=="PDM" && pdm->childCount()==4);
+            auto *pdm=indexTree->topLevelItem(10);
+            CHECK(pdm && pdm->text(0)=="PDM 1" && pdm->childCount()==4);
             const auto withPdm=editor->snapshot(error);
             CHECK(!withPdm.isEmpty());
             indexTree->itemClicked(pdm->child(1),0);app.processEvents();
-            CHECK(tabs->currentIndex()==2 && !tabs->tabBar()->isHidden());
+            CHECK(tabs->currentIndex()==2 && tabs->tabBar()->isHidden());
             indexTree->itemClicked(pdm->child(3),0);app.processEvents();
             CHECK(tabs->currentIndex()==4);
             installed->setCurrentIndex(0);
@@ -371,6 +371,35 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(indexTree->topLevelItemCount()==16);
             editor->loadProject(QJsonObject{});
             CHECK(indexTree->topLevelItemCount()==15);
+            CHECK(installed->count()==3);
+            for(int n=0;n<=2;++n)for(int k=0;k<=2;++k){
+                installed->setCurrentIndex(n);keypads->setCurrentIndex(k);
+                CHECK(indexTree->topLevelItemCount()==15+n);
+                CHECK(indexTree->topLevelItem(10+n)->text(0)=="Advanced");
+                for(int i=1;i<=n;++i)CHECK(indexTree->topLevelItem(9+i)->text(0)==QString("PDM %1").arg(i));
+                CHECK(can->childCount()==7+k+(k?1:0));
+                if(k)CHECK(can->child(7+k)->text(0)=="Keypad Setup");
+                for(int i=1;i<=k;++i)CHECK(can->child(6+i)->text(0)==QString("Keypad %1 settings").arg(i));
+            }
+            indexTree->itemClicked(indexTree->topLevelItem(11)->child(0),0);
+            CHECK(tabs->currentIndex()==5);
+            auto *supply=editor->findChild<QComboBox*>("f4_pdm2Supply");
+            CHECK(supply);supply->setCurrentIndex(1);
+            for(int i=7;i<=9;++i){
+                indexTree->itemClicked(can->child(i),0);
+                CHECK(tabs->currentIndex()==i+2);
+            }
+            auto *type=editor->findChild<QComboBox*>("f4_canKeypad2Type");
+            CHECK(type);type->setCurrentIndex(2);
+            const auto both=editor->snapshot(error);
+            CHECK(!both.isEmpty() && editor->restore(empty,error));
+            CHECK(indexTree->topLevelItemCount()==15 && can->childCount()==7);
+            editor->loadProject(QJsonObject{{"pdm",both.value("values")}});
+            CHECK(indexTree->topLevelItemCount()==17 && can->childCount()==10);
+            CHECK(supply->currentIndex()==1 && type->currentIndex()==2);
+            CHECK(editor->findChild<QComboBox*>("f4_pdmSupply")->currentIndex()==0);
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Type")->currentIndex()==0);
+            CHECK(editor->restore(empty,error));
             QJsonObject settings{{"pdmInstalled","true"},{"pdmBus","CAN 2"},{"pdmRate","1Mbps"},
                 {"pdmKeypad","Grayhill 15 • CANopen"},{"pdmButton15Mode","3"},
                 {"pdmRoute1Source","PDM Button 15 State"},{"pdmRoute1State",2}};

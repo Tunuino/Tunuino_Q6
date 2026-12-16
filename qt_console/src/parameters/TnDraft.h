@@ -475,7 +475,7 @@ class TnDraft final : public QWidget {
         }});
         result.append(Group{"pdmModules","CAN Modules|Módulos CAN|CAN-Module",{
             choice("pdmBus","Module CAN Bus|Barramento dos módulos|Modulbus",{"CAN 1","CAN 2"}),
-            choice("pdmInstalled","PDM20|PDM20|PDM20",{"false","true"}),
+            choice("pdmInstalled","PDM20|PDM20|PDM20",{"false","true","twoPdm"}),
             choice("moduleKeypad","Keypad|Teclado|Tastenfeld",{"notInstalled","installed","twoKeypads"}),
             choice("moduleWbo","WBO Modules|Módulos WBO|WBO-Module",{"notInstalled","installed"})
         }});
@@ -517,6 +517,32 @@ class TnDraft final : public QWidget {
                 <<number(key+"State",QString("%1 • State|%1 • Estado|%1 • Zustand").arg(i),5);
         }
         result.append(routes);
+        // Keep the original module keys for projects with one PDM.
+        const int endPdm=result.size();
+        for(int i=endPdm-4;i<endPdm;++i){
+            Group second=result.at(i);
+            second.id.insert(3,"2");
+            for(auto &f:second.fields)f.key.insert(3,"2");
+            result.append(second);
+        }
+        for(int i=1;i<=2;++i){
+            const auto prefix=QString("canKeypad%1").arg(i);
+            Group keypad{"pdmCanKeys"+QString::number(i),QString("Keypad %1 settings|Teclado %1|Tastenfeld %1").arg(i),{
+                choice(prefix+"Type","Keypad|Teclado|Tastenfeld",{"false","Blink Marine 4","Blink Marine 6","Blink Marine 8","Blink Marine 12","Blink Marine 15"})
+            }};
+            for(auto f:buttons.fields){
+                f.key.replace(0,3,prefix);
+                keypad.fields.append(f);
+            }
+            result.append(keypad);
+        }
+        result.append(Group{"pdmCanSetup","Keypad Setup|Configuração do teclado|Tastenfeld einrichten",{
+            choice("canKeysBaud","Bus baudrate|Velocidade do barramento|Busgeschwindigkeit",{"250kbit","500kbit"}),
+            choice("canKeysColor","Backlight color|Cor da iluminação|Beleuchtungsfarbe",{"OFF","White","Amber","Yellow/Green"}),
+            choice("canKeysShow","Startup LED show|LEDs no arranque|LED-Startsequenz",{"OFF","LED show","FLASH"}),
+            choice("canKeysProtocol","Keypad protocol|Protocolo do teclado|Tastenfeldprotokoll",{"J1939","CANOpen"}),
+            number("canKeysId","Current CANopen ID|ID CANopen atual|Aktuelle CANopen-ID",127,"",1)
+        }});
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             const int count=kind=="obd"?1:kind=="rx"?36:10;
             for(int i=1;i<=count;++i){
@@ -653,7 +679,8 @@ class TnDraft final : public QWidget {
                 if(key=="moduleKeypad" && v=="installed")label=tr3("Installed (1 keypad)|Instalado (1 teclado)|Installiert (1 Tastenfeld)");
                 if(v=="twoKeypads")label=tr3("Installed (2 keypads)|Instalados (2 teclados)|Installiert (2 Tastenfelder)");
                 if(v=="alternateAddress")label=tr3("Installed (alternative address)|Instalado (endereço alternativo)|Installiert (alternative Adresse)");
-                if(key=="pdmInstalled")label=option(v=="true"?"installed":"notInstalled");
+                if(key=="pdmInstalled")label=v=="twoPdm"?tr3("Installed (2 PDMs)|Instalados (2 PDMs)|Installiert (2 PDMs)"):
+                    v=="true"?tr3("Installed (1 PDM)|Instalado (1 PDM)|Installiert (1 PDM)"):option("notInstalled");
                 if((proto || key.startsWith("sg")) && v=="true")label=tr3("Enabled|Ativado|Aktiviert");
                 if((proto || key.startsWith("sg")) && v=="false")label=option("offProtocol");
                 if(key.startsWith("sg") && v!="false" && v!="true")label=v;
@@ -1072,6 +1099,15 @@ class TnDraft final : public QWidget {
             connect(air,&QComboBox::currentIndexChanged,panel,refresh);
             connect(count,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
+        if(g.id.startsWith("pdmCanKeys")){
+            auto *type=cells.value(g.fields.first().key).choice;
+            auto refresh=[this,type,form,g]{
+                int count=type->currentData().toString().section(' ',-1).toInt();
+                for(int i=1;i<g.fields.size();++i)
+                    form->setRowVisible(cells.value(g.fields.at(i).key).choice,(i-1)/3<count);
+            };
+            connect(type,&QComboBox::currentIndexChanged,panel,refresh);refresh();
+        }
         if(g.id=="gearCalculation"){
             auto *mode=cells.value("sgMode").choice;
             auto *count=cells.value("sgCount").number;
@@ -1217,6 +1253,14 @@ public:
             const double delta=values.value("protoOffset").toDouble();
             if(delta< -40 || delta>1994)return "CAN ID Offset";
         }
+        if(values.value("pdmInstalled").toString()=="twoPdm"){
+            QJsonObject second;
+            for(auto it=values.begin();it!=values.end();++it)
+                if(it.key().startsWith("pdm2Route") || it.key().startsWith("pdm2Button"))second.insert("pdm"+it.key().mid(4),it.value());
+            if(values.value("pdm2Keypad").toString()=="Grayhill 15 • CANopen")return "Grayhill 15 / PDM 2";
+            const auto issue=inconsistent(second);
+            if(!issue.isEmpty())return "PDM 2 / "+issue;
+        }
         if(values.value("pdmKeypad").toString()=="Grayhill 15 • CANopen"){
             if(values["pdmInstalled"].toString()!="true")return "Grayhill 15 / PDM";
             if(values["pdmRate"].toString()=="500kbps")return "Grayhill 15 / CAN 1 Mbit/s";
@@ -1287,9 +1331,12 @@ public:
         static const QStringList sections{"idle","boost","launch","als","shift","can","gear","wheel","traction","slip","limiter","distance","rolling","power","rx","tx","obd","pdm","protocols","dsg","dct","hp8","blip"};
         const auto pdm=data["pdm"].toObject();
         const auto bus=pdm["pdmBus"].toString("CAN 1");
-        if(pdm["pdmInstalled"].toString()=="true"){
+        const bool dual=pdm["pdmInstalled"].toString()=="twoPdm";
+        if(dual || pdm["pdmInstalled"].toString()=="true"){
             const auto rate=data["can"].toObject().value(bus=="CAN 1"?"canBaudRate":"can2BaudRate").toString();
             const auto wanted=pdm["pdmKeypad"].toString()=="Grayhill 15 • CANopen"?QString("1Mbps"):pdm["pdmRate"].toString();
+            const auto other=pdm["pdm2Rate"].toString();
+            if(dual && !other.isEmpty() && ((!rate.isEmpty() && rate!=other) || (!wanted.isEmpty() && wanted!=other)))return reject("PDM 2 / "+bus+" / "+other);
             if(!rate.isEmpty() && !wanted.isEmpty() && rate!=wanted)return reject("PDM / "+bus+" / "+wanted);
         }
         for(auto part=data.begin();part!=data.end();++part){
@@ -1352,7 +1399,7 @@ public:
             tabs->setObjectName("pdmTabs");
             auto updatePage=[=](int index){
                 const bool modules=index==0;
-                tabs->tabBar()->setVisible(!modules);
+                tabs->tabBar()->hide();
                 tabs->setStyleSheet(modules?"QTabWidget::pane{border:0;background:black;}":"");
                 layout->setContentsMargins(modules?0:9,modules?0:9,modules?0:9,modules?0:9);
                 layout->setSpacing(modules?0:6);

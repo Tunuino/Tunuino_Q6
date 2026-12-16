@@ -3703,11 +3703,12 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
     const auto drafts=QSharedPointer<QMap<QString,QPointer<QMdiSubWindow>>>::create();
     const auto storedControls=QSharedPointer<QJsonObject>::create();
-    const auto syncPdm=QSharedPointer<std::function<void(bool)>>::create();
+    const auto syncPdm=QSharedPointer<std::function<void(QString,QString)>>::create();
     const auto syncDrive=QSharedPointer<std::function<void(QString)>>::create();
     const auto loadControls=[=](const QJsonObject &controls){
         *storedControls=controls;
-        if(*syncPdm)(*syncPdm)(controls.value("pdm").toObject().value("pdmInstalled").toString()=="true");
+        const auto pdm=controls.value("pdm").toObject();
+        if(*syncPdm)(*syncPdm)(pdm.value("pdmInstalled").toString(),pdm.value("moduleKeypad").toString());
         if(*syncDrive)(*syncDrive)(controls.value("protocols").toObject().value("protoDrive").toString());
         for(auto window:*drafts)if(window){
             if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->loadProject(controls);
@@ -5028,26 +5029,39 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
     auto *tuningRoot=section("Tuning");
     addPageLink(tuningRoot,findPage("page/12"));
     addGroup(tuningRoot,logCategory);
-    const auto pdmRoot=QSharedPointer<QTreeWidgetItem*>::create(nullptr);
-    *syncPdm=[=](bool installed){
-        if(installed==(*pdmRoot!=nullptr))return;
-        if(!installed){
-            if(auto *window=drafts->value("pdm").data()){
-                if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))
-                    editor->selectPage(0);
-                window->setWindowTitle("CAN Modules");
-            }
-            if(tuneTree->currentItem() && (tuneTree->currentItem()==*pdmRoot || tuneTree->currentItem()->parent()==*pdmRoot))
-                tuneTree->setCurrentItem(canRoot->child(1));
-            delete *pdmRoot;
-            *pdmRoot=nullptr;
-            return;
+    const auto pdmRoots=QSharedPointer<QList<QTreeWidgetItem*>>::create();
+    const auto canKeys=QSharedPointer<QList<QTreeWidgetItem*>>::create();
+    *syncPdm=[=](QString installed,QString keypad){
+        const int count=installed=="twoPdm"?2:installed=="true"?1:0;
+        const int keys=keypad=="twoKeypads"?2:keypad=="installed"?1:0;
+        if(pdmRoots->size()==count && canKeys->size()==(keys?keys+1:0))return;
+        auto *current=tuneTree->currentItem();
+        if(current && (pdmRoots->contains(current) || pdmRoots->contains(current->parent()) || canKeys->contains(current)))
+            tuneTree->setCurrentItem(canRoot->child(1));
+        if(auto *window=drafts->value("pdm").data()){
+            if(auto *editor=dynamic_cast<tunuino::TnDraft*>(window->widget()))editor->selectPage(0);
+            window->setWindowTitle("CAN Modules");
         }
-        *pdmRoot=section("PDM");
-        pdmLink(*pdmRoot,"PDM settings",1);
-        pdmLink(*pdmRoot,"Keypad settings",2);
-        pdmLink(*pdmRoot,"Button settings",3);
-        pdmLink(*pdmRoot,"Internal outputs",4);
+        while(!pdmRoots->isEmpty())delete pdmRoots->takeLast();
+        while(!canKeys->isEmpty())delete canKeys->takeLast();
+        for(int i=0;i<count;++i){
+            auto *root=new QTreeWidgetItem(QStringList{QString("PDM %1").arg(i+1)});
+            root->setFont(0,canRoot->font(0));
+            tuneTree->insertTopLevelItem(tuneTree->indexOfTopLevelItem(canRoot)+1+i,root);
+            pdmRoots->append(root);
+            pdmLink(root,"PDM settings",1+4*i);
+            if(count==1)pdmLink(root,"Keypad settings",2);
+            pdmLink(root,"Button settings",3+4*i);
+            pdmLink(root,"Internal outputs",4+4*i);
+        }
+        for(int i=0;i<keys;++i){
+            pdmLink(canRoot,QString("Keypad %1 settings").arg(i+1),9+i);
+            canKeys->append(canRoot->child(canRoot->childCount()-1));
+        }
+        if(keys){
+            pdmLink(canRoot,"Keypad Setup",11);
+            canKeys->append(canRoot->child(canRoot->childCount()-1));
+        }
     };
     auto *home=new QWidget(workspace->viewport());
     home->setObjectName("StartPage");
@@ -5142,9 +5156,10 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
                 auto *editor=new tunuino::TnDraft(draftId,consoleWords->code);
                 if(draftId=="pdm"){
                     auto *installed=editor->findChild<QComboBox*>("f4_pdmInstalled");
-                    connect(installed,&QComboBox::currentIndexChanged,tuneTree,[=]{
-                        (*syncPdm)(installed->currentData().toString()=="true");
-                    });
+                    auto *keys=editor->findChild<QComboBox*>("f4_moduleKeypad");
+                    auto update=[=]{(*syncPdm)(installed->currentData().toString(),keys->currentData().toString());};
+                    connect(installed,&QComboBox::currentIndexChanged,tuneTree,update);
+                    connect(keys,&QComboBox::currentIndexChanged,tuneTree,update);
                 }
                 if(draftId=="protocols"){
                     auto *drive=editor->findChild<QComboBox*>("f4_protoDrive");
@@ -5159,7 +5174,7 @@ MainWindow::MainWindow(QWidget *parent, StartupProgress startupProgress) : QMain
                     editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
             }
             if(draftId=="pdm"){
-                draft->setWindowTitle("PDM • Offline");
+                draft->setWindowTitle(entry->text(0));
                 if(auto *editor=dynamic_cast<tunuino::TnDraft*>(draft->widget()))
                     editor->selectPage(entry->data(0,Qt::UserRole+10).toInt());
             }
