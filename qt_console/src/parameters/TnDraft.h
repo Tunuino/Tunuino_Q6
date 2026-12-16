@@ -2,6 +2,8 @@
 #include "../logging/LogData.h"
 #include <QInputDialog>
 #include <QToolButton>
+#include <QCompleter>
+#include <QListView>
 #include <QGridLayout>
 #include <QIntValidator>
 #include <QToolTip>
@@ -546,6 +548,95 @@ class TnDraft final : public QWidget {
             choice("canKeysProtocol","Keypad Protocol|Protocolo do teclado|Tastenfeldprotokoll",{"J1939","CANOpen"}),
             number("canKeysId","Current CANOpen ID|ID CANopen atual|Aktuelle CANopen-ID",127,"ID",1)
         }});
+        const QStringList buttonFunctions{
+            "No direct function",
+            "AC clutch disable",
+            "AC request/idle up",
+            "Actuator 1 target state",
+            "Advanced Warning System, Enable",
+            "Advanced Warning System, Enable Cut",
+            "After launch power limit disable",
+            "Anti-lag enable",
+            "Auto transmission gear selector A",
+            "Auto transmission gear selector B",
+            "Auto transmission gear selector C",
+            "Auto transmission gear selector D",
+            "Auto transmission lockup enable",
+            "Auto transmission manual mode switch",
+            "Auto transmission, enable WOT RPM shift",
+            "Auto transmission, switch to 2nd shift table",
+            "Avg fuel consumption reset",
+            "Boost Control Enable",
+            "Boost target switch (use table 2)",
+            "Boost target switch (use table 3)",
+            "Brake pedal/stop light active",
+            "Chassis SPORT mode",
+            "Clutch switch",
+            "Cruise control, Abort",
+            "Cruise control, Accelerate",
+            "Cruise control, Decelerate",
+            "Cruise control, enable switch",
+            "Cruise control, Resume",
+            "Cruise control, Set",
+            "DCT drivelogic DOWN",
+            "DCT drivelogic UP",
+            "Disable traction control",
+            "EGT power cut, enable",
+            "Electric waterpump override",
+            "Engine runtime+max reset",
+            "Error codes, clear all codes",
+            "FAN + Electric waterpump override input",
+            "Fan override",
+            "Fuel adaptation, enable adaptation",
+            "Fuel Pump Override",
+            "Idle control disable",
+            "Ignition key",
+            "Ignition trim table, reset",
+            "Launch control switch, enable stage",
+            "Lean power cut, enable",
+            "Logging, reset and start new file",
+            "Logging, run",
+            "Neutral switch",
+            "Nitrous enable switch",
+            "Nitrous purge",
+            "Nitrous timer run",
+            "Overrun fuel cut disable",
+            "Power management system disable",
+            "Power management system enable",
+            "Rolling launch control switch",
+            "RPM limit, enable GP limiter",
+            "RPM limit, use secondary limit RPM",
+            "RPM limit, use secondary mode",
+            "Shiftcut",
+            "Shiftcut enable",
+            "speed limit reset",
+            "Starter motor input",
+            "Stop engine/prevent start",
+            "Throttle blip enable",
+            "Throttle blip trigger",
+            "Transbrake bump/creep button",
+            "Transbrake hold button",
+            "Transmission Clutchkick/burnout mode (8HP)",
+            "Transmission Converter Slip Request",
+            "Transmission DOWN shift",
+            "Transmission DRIVE switch",
+            "Transmission Gear 1 lockout",
+            "Transmission MANUAL switch",
+            "Transmission Mode Switch M/D (DCT/DSG)",
+            "Transmission Neutral Switch",
+            "Transmission PARK switch",
+            "Transmission Reverse Switch",
+            "Transmission UP shift",
+            "Tripmeter, reset",
+            "Tripmeter, use Tripmeter 2/ fuel used 2",
+            "Virtual fuel tank Decrease",
+            "Virtual fuel tank Increase",
+            "Virtual fuel tank reset level",
+            "Water/Methanol injection, enable",
+            "Wheel setup (use setup 2 when active)",
+            "WIFI, enable"
+        };
+        const QStringList userColors{"false","Off","redPdm","greenPdm","Blue","Yellow","Cyan","Purple"};
         // Keep the existing button keys for both keypads.
         for(int pad=1;pad<=2;++pad){
             const auto prefix=QString("canKeypad%1").arg(pad);
@@ -555,7 +646,11 @@ class TnDraft final : public QWidget {
                     number(k+"Description","Description|Descrição|Beschreibung",0),
                     choice(k+"Mode","Steps|Posições|Stufen",{"false","momentaryPdm","2","3","4","5","6","dual3","dualHold","dual4"}),
                     choice(k+"Keep","Keep state|Manter estado|Zustand speichern",{"false","true"}),
-                    choice(k+"Led","LED",{"false","greenPdm","orangePdm","redPdm","Blue","Yellow","Cyan","Purple"})
+                    choice(k+"Function","Function|Função|Funktion",buttonFunctions),
+                    choice(k+"Function2","Function 2|Função 2|Funktion 2",buttonFunctions),
+                    choice(k+"Colors","Button State Colors|Cores por estado|Zustandsfarben",{"redFirst","offFirst","false"}),
+                    choice(k+"Led","User Color 1|Cor personalizada 1|Benutzerfarbe 1",userColors+QStringList{"orangePdm"}),
+                    choice(k+"Led2","User Color 2|Cor personalizada 2|Benutzerfarbe 2",userColors)
                 }};
                 result.append(page);
             }
@@ -732,6 +827,13 @@ class TnDraft final : public QWidget {
                 if(key=="canKeysShow" && v=="LED show")label=tr3("Led show|Sequência de LEDs|LED-Sequenz");
                 if(key=="canKeysShow" && v=="FLASH")label="Flash";
                 if(key.startsWith("canKeypad")){
+                    if(key.endsWith("Keep"))label=v=="true"?
+                        tr3("Keep last state when power is lost|Manter o último estado ao desligar|Letzten Zustand beim Ausschalten behalten"):
+                        tr3("Reset to off when power is lost|Repor em desligado ao cortar a alimentação|Beim Ausschalten zurücksetzen");
+                    if(v=="No direct function")label=tr3("No direct function|Sem função direta|Keine direkte Funktion");
+                    if(v=="redFirst")label=tr3("Blink Marine: Red, Green, Blue, Yellow, Cyan, Purple|Blink Marine: Vermelho, Verde, Azul, Amarelo, Ciano, Roxo|Blink Marine: Rot, Grün, Blau, Gelb, Cyan, Lila");
+                    if(v=="offFirst")label=tr3("Blink Marine: Off, Green, Blue, Yellow, Cyan, Purple|Blink Marine: Desligado, Verde, Azul, Amarelo, Ciano, Roxo|Blink Marine: Aus, Grün, Blau, Gelb, Cyan, Lila");
+                    if(v=="false" && (key.endsWith("Led") || key.endsWith("Led2") || key.endsWith("Colors")))label=tr3("Not used|Não utilizado|Nicht verwendet");
                     if(v.startsWith("Blink Marine ")){
                         const auto model=v.mid(13);
                         label="Blink Marine, "+model+(model.toInt()?tr3("-buttons| botões| Tasten"):QString());
@@ -746,6 +848,21 @@ class TnDraft final : public QWidget {
                     }
                 }
                 box->addItem(label,v);
+            }
+            if(key.startsWith("canKeypad") && key.endsWith("Led")){
+                // A former orange selection can still be displayed and saved.
+                if(auto *list=qobject_cast<QListView*>(box->view()))list->setRowHidden(box->findData("orangePdm"),true);
+            }
+            if(key.startsWith("canKeypad") && key.contains("Function")){
+                box->setEditable(true);
+                box->setInsertPolicy(QComboBox::NoInsert);
+                auto *search=box->completer();
+                search->setCompletionMode(QCompleter::PopupCompletion);
+                search->setFilterMode(Qt::MatchContains);
+                search->setCaseSensitivity(Qt::CaseInsensitive);
+                connect(box->lineEdit(),&QLineEdit::editingFinished,box,[box]{
+                    box->setEditText(box->itemText(box->currentIndex()));
+                });
             }
             if(key.startsWith("canKeys")){
                 int initial=key=="canKeysShow"?2:(key=="canKeysBaud" || key=="canKeysColor")?1:0;
@@ -915,7 +1032,20 @@ class TnDraft final : public QWidget {
                 "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:17px;border:1px solid #87878b;border-radius:2px;padding:0 3px;}"
                 "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}");
         }
+        const bool buttonPage=g.id.startsWith("pdmPad") && g.id.contains("Button");
+        auto *settingsForm=form;
+        QFormLayout *functionForm=nullptr;
+        QGroupBox *functionBox=nullptr,*ledBox=nullptr;
         for(const auto &f:g.fields){
+            if(buttonPage && (f.key.endsWith("Function") || f.key.endsWith("Colors"))){
+                const bool functions=f.key.endsWith("Function");
+                auto *box=new ModuleFrame(tr3(g.title)+(functions?tr3(" functions| • Funções| Funktionen"):" LED"));
+                form=new QFormLayout(box);
+                form->setContentsMargins(11,25,11,10);form->setHorizontalSpacing(4);form->setVerticalSpacing(4);
+                form->setLabelAlignment(Qt::AlignLeft);layout->addWidget(box);
+                if(functions){functionBox=box;functionForm=form;}
+                else ledBox=box;
+            }
             if(modules && (f.key=="pdmInstalled" || f.key=="legacyInput")){
                 auto *box=new ModuleFrame(f.key=="pdmInstalled"?tr3("Tunuino modules|Módulos Tunuino|Tunuino-Module"):tr3("Discontinued Module|Módulos descontinuados|Ausgelaufene Module"));
                 form=new QFormLayout(box);
@@ -933,7 +1063,7 @@ class TnDraft final : public QWidget {
                     form->addRow(title,row);
                 }else if(combined || modules){
                     auto *label=new QWidget;
-                    label->setFixedWidth(pad?115:modules || speed?169:205);
+                    label->setFixedWidth(buttonPage?150:pad?115:modules || speed?169:205);
                     auto *row=new QHBoxLayout(label);row->setContentsMargins(0,0,0,0);
                     row->addWidget(new QLabel(title),1);
                     auto *help=new QToolButton;help->setText("?");help->setFixedSize(18,19);
@@ -949,7 +1079,7 @@ class TnDraft final : public QWidget {
                     row->addWidget(help);
                     w->setFixedWidth(f.options.size()>6 || f.key=="protoShifter"?355:175);
                     if(modules){
-                        const int width=pad?(f.options.isEmpty()?100:185):f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
+                        const int width=buttonPage && f.key.contains("Function")?380:pad?(f.options.isEmpty()?100:185):f.key=="legacyE-Throttle"?180:f.key=="moduleKeypad"?140:130;
                         w->setFixedWidth(qMax(width,w->sizeHint().width()));w->setFixedHeight(20);
                     }
                     if(f.key=="protoDrive" || f.key=="protoModel")w->setFixedWidth(460);
@@ -1231,13 +1361,18 @@ class TnDraft final : public QWidget {
             connect(air,&QComboBox::currentIndexChanged,panel,refresh);
             connect(count,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
-        if(g.id.startsWith("pdmPad") && g.id.contains("Button")){
-            auto *mode=cells.value(g.fields.at(1).key).choice;
-            auto *keep=cells.value(g.fields.at(2).key).choice;
-            auto *led=cells.value(g.fields.at(3).key).choice;
+        if(buttonPage){
+            const auto prefix=g.fields.first().key.chopped(11);
+            auto *mode=cells.value(prefix+"Mode").choice;
+            auto *keep=cells.value(prefix+"Keep").choice;
+            auto *second=cells.value(prefix+"Function2").choice;
             auto refresh=[=]{
-                form->setRowVisible(keep,mode->currentIndex()>1);
-                form->setRowVisible(led,mode->currentIndex()>0);
+                const auto steps=mode->currentData().toString();
+                bool active=steps!="false";
+                settingsForm->setRowVisible(keep,active && steps!="momentaryPdm");
+                functionForm->setRowVisible(second,steps.startsWith("dual"));
+                functionBox->setVisible(active);
+                ledBox->setVisible(active);
             };
             connect(mode,&QComboBox::currentIndexChanged,panel,refresh);refresh();
         }
@@ -1640,6 +1775,7 @@ public:
             else {
                 c.choice->setProperty("explicitDefault",!v.isUndefined());
                 c.choice->setCurrentIndex(v.isUndefined()?c.choice->property("initialIndex").toInt():c.choice->findData(v.toString()));
+                if(c.choice->isEditable())c.choice->setEditText(c.choice->itemText(c.choice->currentIndex()));
             }
         }
         return true;

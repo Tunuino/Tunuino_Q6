@@ -119,14 +119,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         auto *modules=window.findChild<QWidget*>("tnDraft_pdm");CHECK(modules);
         auto *keyboard=modules->findChild<QComboBox*>("f4_moduleKeypad");CHECK(keyboard);
         keyboard->setCurrentIndex(2);
-        tree->itemClicked(busRoot->child(9),0);app.processEvents();
+        modules->findChild<QComboBox*>("f4_canKeypad1Type")->setCurrentIndex(6);
+        tree->itemClicked(busRoot->child(7)->child(0),0);
+        modules->findChild<QComboBox*>("f4_canKeypad1Button1Mode")->setCurrentIndex(9);
+        app.processEvents();
         {
             auto *area=window.findChild<QMdiArea*>();
             auto *active=area->activeSubWindow();CHECK(active);
             window.resize(1440,1000);app.processEvents();
             QByteArray png;QBuffer output(&png);output.open(QIODevice::WriteOnly);
             if(modules->grab().save(&output,"PNG"))
-                for(int i=0;i<png.size();i+=3000)std::cout<<"KEYPAD_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
+                for(int i=0;i<png.size();i+=3000)std::cout<<"BUTTON_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
             window.resize(1100,680);app.processEvents();
         }
         tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
@@ -436,6 +439,23 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 indexTree->itemClicked(node->child(0),0);app.processEvents();
                 auto *steps=tabs->currentWidget()->findChild<QComboBox*>(QString("f4_canKeypad%1Button1Mode").arg(pad+1));
                 CHECK(steps && steps->count()==10);
+                const QString base=QString("f4_canKeypad%1Button1").arg(pad+1);
+                auto *firstFn=editor->findChild<QComboBox*>(base+"Function");
+                auto *secondFn=editor->findChild<QComboBox*>(base+"Function2");
+                auto *keepState=editor->findChild<QComboBox*>(base+"Keep");
+                auto *color2=editor->findChild<QComboBox*>(base+"Led2");
+                CHECK(firstFn && secondFn && keepState && color2 && firstFn->isEditable());
+                CHECK(!firstFn->isVisibleTo(tabs->currentWidget()));
+                steps->setCurrentIndex(1);
+                CHECK(firstFn->isVisibleTo(tabs->currentWidget()) && !secondFn->isVisibleTo(tabs->currentWidget()));
+                CHECK(keepState->isHidden() && color2->count()==8);
+                steps->setCurrentIndex(8+pad);
+                CHECK(!keepState->isHidden() && secondFn->isVisibleTo(tabs->currentWidget()));
+                firstFn->setCurrentIndex(firstFn->findData("Fan override"));
+                secondFn->setCurrentIndex(secondFn->findData("Boost Control Enable"));
+                color2->setCurrentIndex(color2->findData("Cyan"));
+                steps->setCurrentIndex(0);
+                CHECK(!color2->isVisibleTo(tabs->currentWidget()));
                 steps->setCurrentIndex(8+pad);
                 auto *desc=tabs->currentWidget()->findChild<QLineEdit*>(QString("f4_canKeypad%1Button1Description").arg(pad+1));
                 CHECK(desc);desc->setText(QString("Test %1").arg(pad));
@@ -453,6 +473,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             CHECK(editor->findChild<QLineEdit*>("f4_canKeypad2Button1Description")->text()=="Test 1");
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Mode")->currentIndex()==8);
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Mode")->currentIndex()==9);
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Button1Function")->currentData().toString()=="Fan override");
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Function2")->currentData().toString()=="Boost Control Enable");
+            CHECK(editor->findChild<QComboBox*>("f4_canKeypad2Button1Led2")->currentData().toString()=="Cyan");
             CHECK(keyModel->currentData().toString()=="Racepad PKP-3500-SI-MT");
             CHECK(keyShow->currentData().toString()=="LED show");
             CHECK(targetId->currentIndex()==1 && setId->currentIndex()==0 && idField->text()=="0x2A");
