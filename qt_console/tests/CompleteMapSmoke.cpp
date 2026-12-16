@@ -382,10 +382,17 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             low->setCurrentIndex(1);CHECK(preset && !preset->isHidden() && sleep->isHidden());
             preset->setCurrentIndex(4);CHECK(!sleep->isHidden());low->setCurrentIndex(0);
             CHECK(sleep->isHidden());preset->setCurrentIndex(0);
+            CHECK(!editor->findChild<QComboBox*>("f4_pdmView1Internal1Logic"));
+            editor->selectPdmView("pdmView1Internal1");
+            auto saved=withPdm;
+            auto config=saved.value("values").toObject();
+            config.insert("pdmView2Rx12Mode2","Inverted Momentary");
+            saved.insert("values",config);
+            CHECK(editor->restore(saved,error));
             auto *logic=editor->findChild<QComboBox*>("f4_pdmView1Internal1Logic");
             auto *rxMode=editor->findChild<QComboBox*>("f4_pdmView2Rx12Mode2");
             auto *rxAction=editor->findChild<QComboBox*>("f4_pdmView2Rx12Function2");
-            CHECK(logic && logic->count()==17 && rxMode && rxMode->count()==4);
+            CHECK(logic && logic->count()==17 && rxMode && rxMode->count()==4 && rxMode->currentIndex()==1);
             CHECK(rxAction && rxAction->findData("PDM Counter 6 Reset")>=0);
             logic->setCurrentIndex(16);rxMode->setCurrentIndex(3);
             auto state=editor->snapshot(error);

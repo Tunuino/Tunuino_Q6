@@ -1106,9 +1106,24 @@ class TnDraft final : public QWidget {
         }
         stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,tr3(g.title));
     }
+    QMap<QString,const Group*> pendingPdm;
+    QMap<QString,QString> pdmOwners;
     #include "PdmViews.inc"
+    void ensurePdmPage(const QString &id){
+        const auto *group=pendingPdm.take(id);
+        if(group)addPdmView(*group);
+    }
     void addGroup(const Group &g,QVBoxLayout *combined=nullptr){
-        if(g.id.startsWith("pdmView")){addPdmView(g);return;}
+        if(g.id.startsWith("pdmView")){
+            // The catalog has static lifetime. Only create the controls for pages
+            // that are opened or contain saved values. Keep both settings slots.
+            if(g.id.endsWith("Settings"))addPdmView(g);
+            else{
+                pendingPdm.insert(g.id,&g);
+                for(const auto &field:g.fields)pdmOwners.insert(field.key,g.id);
+            }
+            return;
+        }
         if(g.id=="pdmCanSetup"){keypadSetup(g);return;}
         auto *scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
@@ -1677,6 +1692,7 @@ public:
         return (25.4*rim+2*width*profile/100.)*3.141592653589793;
     }
     void selectPdmView(const QString &id){
+        ensurePdmPage(id);
         for(int i=0;i<tabs->count();++i)
             if(tabs->widget(i)->objectName()==id){tabs->setCurrentIndex(i);return;}
     }
@@ -1830,16 +1846,10 @@ public:
         if(id=="wheel" || id=="dsg" || id=="dct" || id=="hp8" || id=="blip")tabs->tabBar()->hide();
         if(id=="pdm"){
             tabs->setObjectName("pdmTabs");
-            auto updatePage=[=](int index){
-                const bool modules=index==0;
-                tabs->tabBar()->hide();
-                tabs->setStyleSheet(modules?"QTabWidget::pane{border:0;background:black;}":"");
-                layout->setContentsMargins(modules?0:9,modules?0:9,modules?0:9,modules?0:9);
-                layout->setSpacing(modules?0:6);
-
-            };
-            connect(tabs,&QTabWidget::currentChanged,this,updatePage);
-            updatePage(0);
+            tabs->tabBar()->hide();
+            tabs->setStyleSheet("QTabWidget::pane{border:0;background:black;}");
+            layout->setContentsMargins(0,0,0,0);
+            layout->setSpacing(0);
 
         }
         const auto depends=[this](QString key,QString value,QStringList fields){
@@ -1920,6 +1930,12 @@ public:
             error=invalid(section);return false;
         }
         const auto values=doc["values"].toObject();
+        if(section=="pdm"){
+            for(auto it=values.begin();it!=values.end();++it){
+                const auto owner=pdmOwners.constFind(it.key());
+                if(owner!=pdmOwners.cend())ensurePdmPage(owner.value());
+            }
+        }
         const auto issue=inconsistent(values);
         if(!issue.isEmpty()){error=invalid(issue);return false;}
         for(auto it=values.begin();it!=values.end();++it)
