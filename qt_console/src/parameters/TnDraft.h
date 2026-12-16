@@ -2,6 +2,8 @@
 #include "../logging/LogData.h"
 #include <QInputDialog>
 #include <QToolButton>
+#include <QGridLayout>
+#include <QIntValidator>
 #include <QToolTip>
 #include <QWidget>
 #include <QDialog>
@@ -537,11 +539,16 @@ class TnDraft final : public QWidget {
             result.append(keypad);
         }
         result.append(Group{"pdmCanSetup","Keypad Setup|Configuração do teclado|Tastenfeld einrichten",{
-            choice("canKeysBaud","Bus baudrate|Velocidade do barramento|Busgeschwindigkeit",{"250kbit","500kbit"}),
+            choice("canKeysTarget","Target ID|ID de destino|Ziel-ID",{"Keypad 1 (0x21)","Keypad 2 (0x22)"}),
+            choice("canKeysBaud","Bus Baudrate|Velocidade do barramento|Busgeschwindigkeit",{"250kbit","500kbit"}),
+            choice("canKeysSet","Set ID|Definir ID|ID festlegen",{"Keypad 1 (0x21)","Keypad 2 (0x22)"}),
+            choice("canKeysModel","Keypad Model|Modelo do teclado|Tastenfeldmodell",{"PKP-SI Series","Racepad PKP-3500-SI-MT"}),
             choice("canKeysColor","Backlight color|Cor da iluminação|Beleuchtungsfarbe",{"OFF","White","Amber","Yellow/Green"}),
-            choice("canKeysShow","Startup LED show|LEDs no arranque|LED-Startsequenz",{"OFF","LED show","FLASH"}),
-            choice("canKeysProtocol","Keypad protocol|Protocolo do teclado|Tastenfeldprotokoll",{"J1939","CANOpen"}),
-            number("canKeysId","Current CANopen ID|ID CANopen atual|Aktuelle CANopen-ID",127,"",1)
+            number("canKeysBrightness","Default Brightness|Brilho predefinido|Standardhelligkeit",63),
+            number("canKeysEncoder","Encoder Brightness|Brilho do encoder|Encoder-Helligkeit",255),
+            choice("canKeysShow","Startup Led Show|LEDs no arranque|LED-Startsequenz",{"OFF","LED show","FLASH"}),
+            choice("canKeysProtocol","Keypad Protocol|Protocolo do teclado|Tastenfeldprotokoll",{"J1939","CANOpen"}),
+            number("canKeysId","Current CANOpen ID|ID CANopen atual|Aktuelle CANopen-ID",127,"ID",1)
         }});
         for(const QString &kind:QStringList{"obd","rx","tx"}){
             const int count=kind=="obd"?1:kind=="rx"?36:10;
@@ -671,7 +678,7 @@ class TnDraft final : public QWidget {
             auto *box=c.choice=new QComboBox;
             const bool module=key.startsWith("module") || key.startsWith("legacy") || key=="pdmInstalled" || key=="pdmBus";
             const bool proto=key.startsWith("proto");
-            if(!module && !proto && !key.startsWith("sg"))box->addItem(QString::fromUtf8("—"),QString());
+            if(!module && !proto && !key.startsWith("sg") && !key.startsWith("canKeys"))box->addItem(QString::fromUtf8("—"),QString());
             auto choices=f.options;
             if(QStringList{"protoBrake","protoClutch","protoSpeed","protoEsp","protoAc","protoCruise"}.contains(key))choices.move(1,0);
             for(const auto &v:choices){
@@ -698,7 +705,14 @@ class TnDraft final : public QWidget {
                     };
                     label=labels.value(v,label);
                 }
+                if(key=="canKeysBaud" && v=="500kbit")label=tr3("500kbit (Default)|500kbit (Predefinido)|500kbit (Standard)");
+                if(key=="canKeysShow" && v=="FLASH")label="Flash";
                 box->addItem(label,v);
+            }
+            if(key.startsWith("canKeys")){
+                int initial=key=="canKeysShow"?2:(key=="canKeysBaud" || key=="canKeysColor")?1:0;
+                box->setProperty("initialIndex",initial);
+                box->setCurrentIndex(initial);
             }
             if(key.startsWith("sg")){
                 box->setCurrentIndex(key=="sgSource"?2:0);
@@ -711,6 +725,20 @@ class TnDraft final : public QWidget {
             line->setPlaceholderText(QString::fromUtf8("—"));
             if(key=="sgCount")line->setPlaceholderText("6");
             if(key.startsWith("sgKph"))line->setPlaceholderText("0.0");
+            if(key.startsWith("canKeys")){
+                QString initial=key=="canKeysId"?"0x15":key=="canKeysBrightness"?"63":"0";
+                line->setProperty("keypadDefault",initial);
+                line->setText(initial);
+                if(key!="canKeysId")line->setValidator(new QIntValidator(0,int(f.high),line));
+                connect(line,&QLineEdit::editingFinished,line,[line,initial,key]{
+                    const auto text=line->text().trimmed();
+                    if(text.isEmpty()){line->setText(initial);return;}
+                    if(key=="canKeysId"){
+                        bool ok=false;int n=text.toInt(&ok,text.startsWith("0x",Qt::CaseInsensitive)?16:10);
+                        if(ok && n>=1 && n<=127)line->setText("0x"+QString::number(n,16).toUpper());
+                    }
+                });
+            }
             line->setMaxLength(20);
             line->setToolTip(QString("%1   [%2 … %3] %4").arg(key).arg(f.low).arg(f.high).arg(f.unit));
             if(key=="protoVin"){line->setMaxLength(17);line->setToolTip("VIN • 17 • A-Z / 0-9");}
@@ -753,7 +781,68 @@ class TnDraft final : public QWidget {
         if(dlg.exec()==QDialog::Accepted)
             target->setText(QString::number(nominalMm(width->value(),profile->value(),rim->value()),'f',1));
     }
+    void keypadSetup(const Group &g){
+        auto *scroll=new QScrollArea;
+        scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+        auto *body=new QWidget;body->setObjectName("keypadSetup");
+        body->setStyleSheet("#keypadSetup{background:black;} QGroupBox{border:0;margin:0;padding:0;background:transparent;}"
+            "QLabel{background:transparent;color:white;font:9pt 'Segoe UI';}"
+            "QComboBox,QLineEdit{background:#eee;color:#171719;min-height:19px;border:1px solid #87878b;border-radius:2px;padding:0 3px;}"
+            "QComboBox QAbstractItemView{background:#eee;color:#161616;selection-background-color:#1574ba;}"
+            "QPushButton:disabled{background:#303033;color:#bbb;border:1px solid #646464;border-radius:3px;padding:4px 15px;}");
+        auto *stack=new QVBoxLayout(body);stack->setContentsMargins(5,1,16,6);stack->setSpacing(6);
+        auto *title=new QLabel(tr3(g.title));title->setStyleSheet("font:bold 11pt 'Segoe UI';color:white;");
+        stack->addWidget(title);
+        auto group=[&](QString name){
+            auto *frame=new ModuleFrame(name);stack->addWidget(frame);
+            auto *grid=new QGridLayout(frame);
+            grid->setContentsMargins(12,26,12,10);grid->setSpacing(5);
+            grid->setColumnMinimumWidth(0,148);grid->setColumnMinimumWidth(1,18);
+            grid->setColumnStretch(2,1);return grid;
+        };
+        auto paragraph=[](QGridLayout *grid,QString text){
+            auto *label=new QLabel(text);label->setWordWrap(true);label->setIndent(10);
+            grid->addWidget(label,grid->count()?grid->rowCount():0,0,1,3);
+        };
+        paragraph(group(tr3("Info|Informação|Info")),tr3("These settings are stored in the keypad.\nProgram connected keypads one at a time.|Estas definições ficam guardadas no teclado.\nPrograme um teclado de cada vez.|Diese Einstellungen werden im Tastenfeld gespeichert.\nProgrammieren Sie jeweils nur ein Tastenfeld."));
+        auto *setup=group(tr3(g.title));
+        auto *protocol=group(tr3("Keypad Protocol setup|Configuração do protocolo do teclado|Tastenfeldprotokoll einrichten"));
+        for(const auto &f:g.fields){
+            auto *grid=(f.key=="canKeysProtocol" || f.key=="canKeysId")?protocol:setup;
+            int row=grid->count()?grid->rowCount():0;
+            auto *w=editor(f,f.key);
+            auto *label=new QLabel(tr3(f.label));label->setBuddy(w);grid->addWidget(label,row,0);
+            auto *line=new QHBoxLayout;line->setSpacing(8);grid->addLayout(line,row,2);
+            w->setFixedWidth(f.key=="canKeysModel"?258:f.key=="canKeysBaud"?196:f.options.isEmpty()?112:148);
+            line->addWidget(w);
+            QString hint;
+            if(f.key=="canKeysBrightness")hint="(0-63)";
+            if(f.key=="canKeysEncoder")hint=tr3("(0-255, only Racepad)|(0-255, apenas Racepad)|(0-255, nur Racepad)");
+            if(f.key=="canKeysId")hint=tr3("(0x15 default)|(0x15 predefinido)|(0x15 Standard)");
+            if(!hint.isEmpty())line->addWidget(new QLabel(hint));
+            line->addStretch();
+            if(f.key=="canKeysBaud")hint=tr3("Match the keypad CAN bitrate.|Use a velocidade CAN do teclado.|CAN-Bitrate des Tastenfelds verwenden.");
+            if(f.key=="canKeysColor")hint=tr3("Keypad backlight color|Cor da iluminação do teclado|Farbe der Tastenbeleuchtung");
+            if(f.key=="canKeysShow")hint=tr3("LED sequence at power-up|Sequência de LEDs ao ligar|LED-Sequenz beim Einschalten");
+            if(f.key=="canKeysProtocol")hint=tr3("Select the protocol to use after programming.|Selecione o protocolo após a programação.|Protokoll nach der Programmierung auswählen.");
+            if(!hint.isEmpty()){
+                auto *help=new QToolButton;help->setText("?");help->setToolTip(hint);help->setFixedSize(18,19);
+                help->setStyleSheet("color:#17aeef;background:transparent;border:0;");
+                connect(help,&QToolButton::clicked,help,[help,hint]{QToolTip::showText(help->mapToGlobal(QPoint(0,18)),hint,help);});
+                grid->addWidget(help,row,1);
+            }
+        }
+        paragraph(protocol,tr3("This changes the protocol used by the keypad.\nSelect J1939 to convert a CANopen keypad to J1939.|Esta função altera o protocolo do teclado.\nSelecione J1939 para converter um teclado CANopen para J1939.|Hier ändern Sie das Tastenfeldprotokoll.\nWählen Sie J1939, um ein CANopen-Tastenfeld auf J1939 umzustellen."));
+        for(auto *grid:{setup,protocol}){
+            auto *write=new QPushButton(tr3("Write to Keypad|Gravar no teclado|Auf Tastenfeld schreiben"));
+            write->setObjectName(grid==setup?"writeKeypadSettings":"writeKeypadProtocol");
+            write->setEnabled(false);write->setToolTip(tr3("Offline project only|Apenas projeto offline|Nur Offline-Projekt"));
+            grid->addWidget(write,grid->rowCount(),0,1,3,Qt::AlignLeft);
+        }
+        stack->addStretch();scroll->setWidget(body);tabs->addTab(scroll,tr3(g.title));
+    }
     void addGroup(const Group &g,QVBoxLayout *combined=nullptr){
+        if(g.id=="pdmCanSetup"){keypadSetup(g);return;}
         auto *scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
         auto *body=new QWidget;
@@ -1456,6 +1545,7 @@ public:
             if(c.number){
                 auto str=c.number->text().trimmed();
                 if(str.isEmpty())continue;
+                if(it.key().startsWith("canKeys") && str==c.number->property("keypadDefault").toString())continue;
                 if(it.key()=="protoVin"){
                     value=str.toUpper();
                     if(!valid(c.spec,value)){error=invalid(it.key());return {};}
@@ -1493,6 +1583,11 @@ public:
             auto &c=it.value();auto v=values.value(it.key());
             if(c.number){
                 if(it.key()=="protoVin"){c.number->setText(v.toString());continue;}
+                if(it.key().startsWith("canKeys")){
+                    c.number->setText(v.isUndefined()?c.number->property("keypadDefault").toString():
+                        it.key()=="canKeysId"?"0x"+QString::number(v.toInt(),16).toUpper():QString::number(v.toInt()));
+                    continue;
+                }
                 const bool seconds=it.key().startsWith("rx") && it.key().endsWith("Timeout");
                 c.number->setText(v.isUndefined()?QString():QString::number(v.toDouble()/(seconds?1000.:1.),'f',seconds?3:c.spec.decimals));
             }

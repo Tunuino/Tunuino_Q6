@@ -114,15 +114,19 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             for(auto *node=*it;node;node=node->parent())path.prepend(node->text(0));
             std::cout<<"CONSOLE_MENU "<<((*it)->isDisabled()?"-":"+")<<path.join(" > ").toUtf8().constData()<<std::endl;
         }
-        tree->itemClicked(tree->topLevelItem(8)->child(0),0);app.processEvents();
-        auto *modules=window.findChild<QWidget*>("tnDraft_gear");CHECK(modules);
+        auto *busRoot=tree->topLevelItem(9);
+        tree->itemClicked(busRoot->child(1),0);app.processEvents();
+        auto *modules=window.findChild<QWidget*>("tnDraft_pdm");CHECK(modules);
+        auto *keyboard=modules->findChild<QComboBox*>("f4_moduleKeypad");CHECK(keyboard);
+        keyboard->setCurrentIndex(2);
+        tree->itemClicked(busRoot->child(9),0);app.processEvents();
         {
             auto *area=window.findChild<QMdiArea*>();
             auto *active=area->activeSubWindow();CHECK(active);
             window.resize(1440,1000);app.processEvents();
             QByteArray png;QBuffer output(&png);output.open(QIODevice::WriteOnly);
             if(modules->grab().save(&output,"PNG"))
-                for(int i=0;i<png.size();i+=3000)std::cout<<"SPEED_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
+                for(int i=0;i<png.size();i+=3000)std::cout<<"KEYPAD_PREVIEW "<<png.mid(i,3000).toBase64().constData()<<std::endl;
             window.resize(1100,680);app.processEvents();
         }
         tree->itemClicked(tree->topLevelItem(9)->child(2),0);app.processEvents();
@@ -389,6 +393,21 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
                 indexTree->itemClicked(can->child(i),0);
                 CHECK(tabs->currentIndex()==i+2);
             }
+            auto *setupPage=tabs->currentWidget();
+            CHECK(setupPage->findChildren<QGroupBox*>().size()==3);
+            auto *targetId=setupPage->findChild<QComboBox*>("f4_canKeysTarget");
+            auto *setId=setupPage->findChild<QComboBox*>("f4_canKeysSet");
+            auto *idField=setupPage->findChild<QLineEdit*>("f4_canKeysId");
+            auto *brightness=setupPage->findChild<QLineEdit*>("f4_canKeysBrightness");
+            auto *encoder=setupPage->findChild<QLineEdit*>("f4_canKeysEncoder");
+            CHECK(targetId && setId && idField && brightness && encoder);
+            CHECK(targetId->currentText()=="Keypad 1 (0x21)" && setId->itemText(1)=="Keypad 2 (0x22)");
+            CHECK(idField->text()=="0x15" && brightness->text()=="63" && encoder->text()=="0");
+            CHECK(setupPage->findChildren<QPushButton*>().size()==2);
+            for(auto *write:setupPage->findChildren<QPushButton*>())CHECK(!write->isEnabled());
+            brightness->setText("64");CHECK(editor->snapshot(error).isEmpty());brightness->setText("42");
+            encoder->setText("256");CHECK(editor->snapshot(error).isEmpty());encoder->setText("255");
+            targetId->setCurrentIndex(1);idField->setText("0x2A");
             auto *type=editor->findChild<QComboBox*>("f4_canKeypad2Type");
             CHECK(type);type->setCurrentIndex(2);
             const auto both=editor->snapshot(error);
@@ -397,6 +416,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             editor->loadProject(QJsonObject{{"pdm",both.value("values")}});
             CHECK(indexTree->topLevelItemCount()==17 && can->childCount()==10);
             CHECK(supply->currentIndex()==1 && type->currentIndex()==2);
+            CHECK(targetId->currentIndex()==1 && setId->currentIndex()==0 && idField->text()=="0x2A");
+            CHECK(brightness->text()=="42" && encoder->text()=="255");
             CHECK(editor->findChild<QComboBox*>("f4_pdmSupply")->currentIndex()==0);
             CHECK(editor->findChild<QComboBox*>("f4_canKeypad1Type")->currentIndex()==0);
             CHECK(editor->restore(empty,error));
