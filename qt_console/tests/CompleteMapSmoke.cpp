@@ -401,6 +401,14 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             auto *brightness=setupPage->findChild<QLineEdit*>("f4_canKeysBrightness");
             auto *encoder=setupPage->findChild<QLineEdit*>("f4_canKeysEncoder");
             CHECK(targetId && setId && idField && brightness && encoder);
+            auto *keyModel=setupPage->findChild<QComboBox*>("f4_canKeysModel");
+            auto *keyShow=setupPage->findChild<QComboBox*>("f4_canKeysShow");
+            auto *keyColor=setupPage->findChild<QComboBox*>("f4_canKeysColor");
+            CHECK(keyModel && keyShow && keyColor);
+            CHECK(keyModel->itemText(1)=="Racepad (don't write to other keypads!)");
+            CHECK(keyShow->itemText(0)=="Off" && keyShow->itemText(1)=="Led show" && keyColor->itemText(0)=="Off");
+            keyModel->setCurrentIndex(1);
+            keyShow->setCurrentIndex(1);
             CHECK(targetId->currentText()=="Keypad 1 (0x21)" && setId->itemText(1)=="Keypad 2 (0x22)");
             CHECK(idField->text()=="0x15" && brightness->text()=="63" && encoder->text()=="0");
             CHECK(setupPage->findChildren<QPushButton*>().size()==2);
@@ -416,6 +424,8 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
             editor->loadProject(QJsonObject{{"pdm",both.value("values")}});
             CHECK(indexTree->topLevelItemCount()==17 && can->childCount()==10);
             CHECK(supply->currentIndex()==1 && type->currentIndex()==2);
+            CHECK(keyModel->currentData().toString()=="Racepad PKP-3500-SI-MT");
+            CHECK(keyShow->currentData().toString()=="LED show");
             CHECK(targetId->currentIndex()==1 && setId->currentIndex()==0 && idField->text()=="0x2A");
             CHECK(brightness->text()=="42" && encoder->text()=="255");
             CHECK(editor->findChild<QComboBox*>("f4_pdmSupply")->currentIndex()==0);

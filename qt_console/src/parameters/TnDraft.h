@@ -705,7 +705,11 @@ class TnDraft final : public QWidget {
                     };
                     label=labels.value(v,label);
                 }
-                if(key=="canKeysBaud" && v=="500kbit")label=tr3("500kbit (Default)|500kbit (Predefinido)|500kbit (Standard)");
+                if(key=="canKeysBaud" && v=="500kbit")label=tr3("500kbit (Tunuino Default)|500kbit (Padrão Tunuino)|500kbit (Tunuino-Standard)");
+                if(key=="canKeysModel" && v=="Racepad PKP-3500-SI-MT")
+                    label=tr3("Racepad (don't write to other keypads!)|Racepad (não gravar noutros teclados!)|Racepad (nicht auf andere Tastenfelder schreiben!)");
+                if((key=="canKeysColor" || key=="canKeysShow") && v=="OFF")label=tr3("Off|Desligado|Aus");
+                if(key=="canKeysShow" && v=="LED show")label=tr3("Led show|Sequência de LEDs|LED-Sequenz");
                 if(key=="canKeysShow" && v=="FLASH")label="Flash";
                 box->addItem(label,v);
             }
@@ -813,7 +817,7 @@ class TnDraft final : public QWidget {
             auto *w=editor(f,f.key);
             auto *label=new QLabel(tr3(f.label));label->setBuddy(w);grid->addWidget(label,row,0);
             auto *line=new QHBoxLayout;line->setSpacing(8);grid->addLayout(line,row,2);
-            w->setFixedWidth(f.key=="canKeysModel"?258:f.key=="canKeysBaud"?196:f.options.isEmpty()?112:148);
+            w->setFixedWidth(f.key=="canKeysModel"?qMax(258,w->sizeHint().width()):f.key=="canKeysBaud"?qMax(196,w->sizeHint().width()):f.options.isEmpty()?112:148);
             line->addWidget(w);
             QString hint;
             if(f.key=="canKeysBrightness")hint="(0-63)";
